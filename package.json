@@ -1,0 +1,13 @@
+{
+  "name": "gravity-heist",
+  "version": "1.0.0",
+  "description": "Zero-Gravity 4-Player Co-op Space Station Heist - Multiplayer Server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}

@@ -5,638 +5,755 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zero-Gravity Space Station Heist</title>
     <style>
-        * {
-            box-sizing: border-box;
-        }
         body {
             margin: 0;
             overflow: hidden;
-            font-family: 'Orbitron', 'Courier New', monospace;
-            background: #000;
-        }
-        canvas {
-            display: block;
+            background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
         #ui {
             position: absolute;
             top: 20px;
             left: 20px;
-            color: #e0f2ff;
-            font-size: 13px;
+            color: #ddd;
+            background: rgba(10, 15, 25, 0.85);
+            padding: 20px;
+            border-radius: 12px;
             pointer-events: none;
-            z-index: 100;
-            background: rgba(0, 51, 102, 0.3);
-            padding: 15px;
-            border: 2px solid #00d4ff;
-            border-radius: 4px;
-            box-shadow: inset 0 0 20px rgba(0, 212, 255, 0.1), 0 0 20px rgba(0, 212, 255, 0.2);
-            font-weight: 500;
+            border: 1px solid #334466;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.1);
+            max-width: 320px;
+        }
+        #ui h2 {
+            margin: 0 0 10px 0;
+            color: #00e5ff;
+            font-size: 1.2rem;
+            text-transform: uppercase;
             letter-spacing: 1px;
         }
-        #ui > div {
-            margin: 6px 0;
-            font-size: 12px;
+        #ui p {
+            margin: 5px 0;
+            font-size: 0.85rem;
+            line-height: 1.4;
         }
-        #ui span {
-            color: #00ff88;
+        .highlight {
+            color: #ffaa00;
             font-weight: bold;
         }
-        #controls {
-            position: absolute;
-            bottom: 20px;
-            left: 20px;
-            color: #b0e0ff;
-            font-size: 11px;
-            background: rgba(0, 30, 60, 0.4);
-            padding: 12px;
-            border: 1px solid #0099cc;
-            border-radius: 3px;
-            line-height: 1.6;
-            max-width: 280px;
-        }
-        #minimap {
-            position: absolute;
-            bottom: 20px;
-            right: 20px;
-            width: 160px;
-            height: 160px;
-            background: rgba(0, 20, 40, 0.6);
-            border: 2px solid #00d4ff;
+        #statusText {
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 10px;
+            padding: 5px 10px;
+            background: rgba(0,0,0,0.5);
             border-radius: 4px;
-            overflow: hidden;
-            pointer-events: none;
-            z-index: 100;
         }
-        #roomName {
+        #netStatus {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 5px 10px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 4px;
+            color: #ff4444;
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+        #crosshair {
             position: absolute;
             top: 50%;
             left: 50%;
+            width: 10px;
+            height: 10px;
+            border: 2px solid rgba(0, 255, 255, 0.5);
+            border-radius: 50%;
             transform: translate(-50%, -50%);
-            color: #00ff88;
-            font-size: 32px;
-            font-weight: bold;
-            letter-spacing: 2px;
-            opacity: 0;
             pointer-events: none;
-            transition: opacity 0.5s;
         }
-        #roomName.active {
-            opacity: 1;
+        #playerList {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #ddd;
+            background: rgba(10, 15, 25, 0.8);
+            padding: 12px 16px;
+            border-radius: 8px;
+            pointer-events: none;
+            border: 1px solid #334466;
+            font-size: 0.85rem;
+            min-width: 140px;
+        }
+        #playerList h3 {
+            margin: 0 0 8px 0;
+            color: #00e5ff;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .player-entry {
+            margin: 3px 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .player-dot {
+            width: 8px; height: 8px; border-radius: 50%; display: inline-block;
         }
     </style>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Networking & Minimap -->
+    <script src="/client/net.js"></script>
+    <script src="/client/minimap.js"></script>
 </head>
 <body>
-    <div id="roomName"></div>
-    <div id="ui">
-        <div>VELOCITY: <span id="velocity">0.00</span> m/s</div>
-        <div>LOCATION: <span id="zone">DOCKING BAY</span></div>
-        <div>G-FORCE: <span id="gravity">0.00</span> m/s²</div>
-        <div>STATUS: <span id="status">OPERATIONAL</span></div>
-    </div>
-    <div id="controls">
-        <div>PROPULSION: WASD / SPACE / SHIFT</div>
-        <div>OPTICS: MOUSE LOOK / CLICK LOCK</div>
-    </div>
-    <canvas id="minimap"></canvas>
 
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js"
+<div id="ui">
+    <h2>Space Heist Protocol</h2>
+    <p>Orbit Camera: <span class="highlight">Left Click + Drag</span></p>
+    <p>Push Off: <span class="highlight">W A S D</span> | Up/Down: <span class="highlight">Space / Shift</span></p>
+    <p>Grab Loot: <span class="highlight">E</span> | Interact Door: <span class="highlight">F</span></p>
+    <p>Drop Loot: <span class="highlight">Q</span></p>
+    <div id="statusText" style="color: #ff4444;">Status: Floating in Void</div>
+    <div id="netStatus">NET: Connecting...</div>
+</div>
+
+<div id="playerList">
+    <h3>Crew</h3>
+    <div id="playerEntries"></div>
+</div>
+
+<div id="crosshair"></div>
+
+<script>
+    // =======================================================================
+    // CORE SETUP
+    // =======================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x020205);
+    scene.fog = new THREE.FogExp2(0x050511, 0.005);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxDistance = 15;
+    controls.minDistance = 2;
+
+    const walls = [];
+    const gravityZones = [];
+
+    // =======================================================================
+    // TEXTURES & MATERIALS
+    // =======================================================================
+    function createWallTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512; canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#2a2f35'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#1a1f25'; ctx.lineWidth = 8; ctx.strokeRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#3a3f45'; ctx.lineWidth = 4; ctx.strokeRect(15, 15, 482, 482);
+        ctx.beginPath();
+        for (let i = 1; i < 4; i++) {
+            ctx.moveTo(128 * i, 0); ctx.lineTo(128 * i, 512);
+            ctx.moveTo(0, 128 * i); ctx.lineTo(512, 128 * i);
+        }
+        ctx.stroke();
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+    }
+    const wallTex = createWallTexture();
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x8aa1b6, roughness: 0.6, metalness: 0.7, map: wallTex });
+
+    // Player colour palette
+    const PLAYER_COLORS = [0x00e5ff, 0xff6644, 0x44ff66, 0xffcc00];
+    const PLAYER_EMISSIVE = [0x003344, 0x331100, 0x003311, 0x332200];
+
+    // =======================================================================
+    // PHYSICS STRUCTS
+    // =======================================================================
+    class AABB {
+        constructor(min, max) { this.min = min.clone(); this.max = max.clone(); }
+        closestPoint(point) {
+            return new THREE.Vector3(
+                Math.max(this.min.x, Math.min(point.x, this.max.x)),
+                Math.max(this.min.y, Math.min(point.y, this.max.y)),
+                Math.max(this.min.z, Math.min(point.z, this.max.z))
+            );
+        }
+        containsPoint(point) {
+            return point.x >= this.min.x && point.x <= this.max.x &&
+                   point.y >= this.min.y && point.y <= this.max.y &&
+                   point.z >= this.min.z && point.z <= this.max.z;
         }
     }
-    </script>
 
-    <script type="module">
-        import * as THREE from 'three';
+    class SphereCollider {
+        constructor(center, radius) { this.center = center.clone(); this.radius = radius; }
+    }
 
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x000510);
-        scene.fog = new THREE.Fog(0x000510, 50, 150);
+    // =======================================================================
+    // PLAYER ENTITY
+    // =======================================================================
+    const Object3DUpVector = new THREE.Vector3(0, 1, 0);
 
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.shadowMap.enabled = true;
-        document.body.appendChild(renderer.domElement);
+    class Player {
+        constructor(scene, startPosition, colorIndex = 0) {
+            this.position = startPosition.clone();
+            this.velocity = new THREE.Vector3(0, 0, 0);
+            this.mesh = new THREE.Group();
+            this.colorIndex = colorIndex;
 
-        const player = {
-            position: new THREE.Vector3(0, 10, 0),
-            velocity: new THREE.Vector3(0, 0, 0),
-            rotation: new THREE.Euler(0, 0, 0),
-            angularVelocity: new THREE.Vector2(0, 0),
-            radius: 0.5,
-            height: 1.0,
-            mass: 70,
-            gravity: new THREE.Vector3(0, 0, 0),
-            currentZone: null,
-            mesh: null
+            const pMat = new THREE.MeshStandardMaterial({
+                color: PLAYER_COLORS[colorIndex % PLAYER_COLORS.length],
+                roughness: 0.4, metalness: 0.6,
+                emissive: PLAYER_EMISSIVE[colorIndex % PLAYER_EMISSIVE.length]
+            });
+
+            const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1.5, 16);
+            cylGeo.rotateX(Math.PI / 2);
+            this.mesh.add(new THREE.Mesh(cylGeo, pMat));
+
+            const topGeo = new THREE.SphereGeometry(0.5, 16, 16, 0, Math.PI*2, 0, Math.PI/2);
+            topGeo.rotateX(-Math.PI / 2);
+            const topMesh = new THREE.Mesh(topGeo, pMat); topMesh.position.z = -0.75;
+            this.mesh.add(topMesh);
+
+            const botGeo = new THREE.SphereGeometry(0.5, 16, 16, 0, Math.PI*2, Math.PI/2, Math.PI/2);
+            botGeo.rotateX(-Math.PI / 2);
+            const botMesh = new THREE.Mesh(botGeo, pMat); botMesh.position.z = 0.75;
+            this.mesh.add(botMesh);
+
+            const visorMat = new THREE.MeshStandardMaterial({color: 0xffffee, emissive: 0x00ffff, emissiveIntensity: 0.8});
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.4, 0.3), visorMat);
+            visor.position.set(0, 0.2, -0.9);
+            this.mesh.add(visor);
+
+            const jetpack = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshStandardMaterial({color: 0x444444}));
+            jetpack.position.set(0, -0.6, 0.4);
+            this.mesh.add(jetpack);
+
+            this.mesh.position.copy(this.position);
+            scene.add(this.mesh);
+
+            this.collider = new SphereCollider(this.position, 1.0);
+            this.lastPushTime = 0;
+        }
+
+        /** Apply a raw input (used for local prediction AND reconciliation replay) */
+        applyInput(input, dt) {
+            const pushInput = new THREE.Vector3(input.dx || 0, input.dy || 0, input.dz || 0);
+            if (pushInput.lengthSq() > 0.01) {
+                if (performance.now() - this.lastPushTime >= 400 || input._forceReplay) {
+                    const pushReach = this.collider.radius + 2.5;
+                    let minDist = Infinity;
+                    for (const w of walls) {
+                        const cp = w.aabb.closestPoint(this.collider.center);
+                        const dist = cp.distanceTo(this.collider.center);
+                        if (dist < minDist) minDist = dist;
+                    }
+                    if (minDist <= pushReach) {
+                        pushInput.normalize();
+                        const fwd = new THREE.Vector3(input.camFwd.x, input.camFwd.y, input.camFwd.z);
+                        const right = new THREE.Vector3(input.camRight.x, input.camRight.y, input.camRight.z);
+                        const up = new THREE.Vector3(input.camUp.x, input.camUp.y, input.camUp.z);
+
+                        const worldPush = new THREE.Vector3();
+                        worldPush.addScaledVector(right, pushInput.x);
+                        worldPush.addScaledVector(up, pushInput.y);
+                        worldPush.addScaledVector(fwd, -pushInput.z);
+                        worldPush.normalize();
+
+                        this.velocity.addScaledVector(worldPush, 12);
+                        this.lastPushTime = performance.now();
+                    }
+                }
+            }
+        }
+
+        update(dt) {
+            let appliedGravity = new THREE.Vector3(0, 0, 0);
+            for (const zone of gravityZones) {
+                if (zone.aabb.containsPoint(this.position)) {
+                    appliedGravity.copy(zone.gravity); break;
+                }
+            }
+            if (appliedGravity.lengthSq() > 0) {
+                this.velocity.addScaledVector(appliedGravity, dt);
+                this.velocity.multiplyScalar(Math.pow(0.98, dt * 60));
+            } else {
+                this.velocity.multiplyScalar(Math.pow(0.995, dt * 60));
+            }
+            this.position.addScaledVector(this.velocity, dt);
+            this.collider.center.copy(this.position);
+            this.mesh.position.copy(this.position);
+
+            if (this.velocity.lengthSq() > 0.5) {
+                const targetLookAt = new THREE.Vector3().copy(this.position).add(this.velocity);
+                const lookMatrix = new THREE.Matrix4().lookAt(this.position, targetLookAt, Object3DUpVector);
+                this.mesh.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(lookMatrix), 0.1);
+            }
+        }
+
+        resolveCollisions() {
+            for (let iter = 0; iter < 3; iter++) {
+                let hit = false;
+                for (const w of walls) {
+                    const cp = w.aabb.closestPoint(this.collider.center);
+                    const diff = new THREE.Vector3().subVectors(this.collider.center, cp);
+                    const distSq = diff.lengthSq();
+                    if (distSq < this.collider.radius * this.collider.radius) {
+                        hit = true;
+                        const dist = Math.sqrt(distSq);
+                        const normal = new THREE.Vector3();
+                        let pen = 0;
+                        if (dist === 0) {
+                            const dx1 = this.collider.center.x - w.aabb.min.x;
+                            const dx2 = w.aabb.max.x - this.collider.center.x;
+                            const dy1 = this.collider.center.y - w.aabb.min.y;
+                            const dy2 = w.aabb.max.y - this.collider.center.y;
+                            const dz1 = this.collider.center.z - w.aabb.min.z;
+                            const dz2 = w.aabb.max.z - this.collider.center.z;
+                            const m = Math.min(dx1,dx2,dy1,dy2,dz1,dz2);
+                            if(m===dx1) normal.set(-1,0,0);
+                            else if(m===dx2) normal.set(1,0,0);
+                            else if(m===dy1) normal.set(0,-1,0);
+                            else if(m===dy2) normal.set(0,1,0);
+                            else if(m===dz1) normal.set(0,0,-1);
+                            else normal.set(0,0,1);
+                            pen = this.collider.radius + m + 0.005;
+                        } else {
+                            normal.copy(diff).normalize();
+                            pen = this.collider.radius - dist + 0.005;
+                        }
+                        this.position.addScaledVector(normal, pen);
+                        this.collider.center.copy(this.position);
+                        this.mesh.position.copy(this.position);
+                        const vn = this.velocity.dot(normal);
+                        if (vn < 0) this.velocity.addScaledVector(normal, -(1 + 0.4) * vn);
+                    }
+                }
+                if (!hit) break;
+            }
+        }
+
+        destroy() {
+            scene.remove(this.mesh);
+        }
+    }
+
+    // =======================================================================
+    // ENVIRONMENT BUILDER
+    // =======================================================================
+    function addWall(x, y, z, w, h, d, emitColor = null) {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        let mat = wallMat.clone();
+        if (mat.map) { mat.map = mat.map.clone(); mat.map.needsUpdate = true; mat.map.repeat.set(Math.max(w,d)/10, h/10||1); }
+        if (emitColor) {
+            mat = new THREE.MeshStandardMaterial({ color: emitColor, emissive: emitColor, emissiveIntensity: 2.0 });
+            const pl = new THREE.PointLight(emitColor, 1.5, 20); pl.position.set(x,y,z); scene.add(pl);
+        }
+        const mesh = new THREE.Mesh(geo, mat); mesh.position.set(x,y,z); scene.add(mesh);
+        mesh.updateMatrixWorld();
+        const box = new THREE.Box3().setFromObject(mesh);
+        walls.push({ mesh, aabb: new AABB(box.min, box.max) });
+    }
+    function buildRoomHollow(cx,cy,cz,w,h,d,openFaces=[]) {
+        const t = 2;
+        if(!openFaces.includes('bottom')) addWall(cx,cy-h/2-t/2,cz,w+t*2,t,d+t*2);
+        if(!openFaces.includes('top'))    addWall(cx,cy+h/2+t/2,cz,w+t*2,t,d+t*2);
+        if(!openFaces.includes('left'))   addWall(cx-w/2-t/2,cy,cz,t,h,d);
+        if(!openFaces.includes('right'))  addWall(cx+w/2+t/2,cy,cz,t,h,d);
+        if(!openFaces.includes('back'))   addWall(cx,cy,cz-d/2-t/2,w,h,t);
+        if(!openFaces.includes('front'))  addWall(cx,cy,cz+d/2+t/2,w,h,t);
+    }
+    function addGravityZone(x,y,z,w,h,d,gx,gy,gz) {
+        gravityZones.push({
+            aabb: new AABB(new THREE.Vector3(x-w/2,y-h/2,z-d/2), new THREE.Vector3(x+w/2,y+h/2,z+d/2)),
+            gravity: new THREE.Vector3(gx,gy,gz)
+        });
+        const geo = new THREE.BoxGeometry(w,h,d);
+        const mat = new THREE.MeshBasicMaterial({color:0xffaa00,wireframe:true,transparent:true,opacity:0.1,blending:THREE.AdditiveBlending});
+        const mesh = new THREE.Mesh(geo,mat); mesh.position.set(x,y,z); scene.add(mesh);
+    }
+    function createFloatingCrate(x,y,z) {
+        const mat = new THREE.MeshStandardMaterial({color:0xcc7722,roughness:0.9,metalness:0.1});
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(3,3,3), mat); mesh.position.set(x,y,z); scene.add(mesh);
+        mesh.updateMatrixWorld();
+        const box = new THREE.Box3().setFromObject(mesh);
+        walls.push({ mesh, aabb: new AABB(box.min, box.max) });
+    }
+
+    // =======================================================================
+    // SCENE CONSTRUCTION
+    // =======================================================================
+    scene.add(new THREE.HemisphereLight(0x223344, 0x050511, 1.5));
+
+    buildRoomHollow(0,0,0,30,20,30,['front']);
+    addWall(-10,0,16,10,20,2); addWall(10,0,16,10,20,2);
+    addWall(0,7.5,16,10,5,2); addWall(0,-7.5,16,10,5,2);
+    addWall(0,9.8,0,4,0.5,4,0xbbddff);
+
+    buildRoomHollow(0,0,37,10,10,40,['back','front']);
+    addWall(-4.8,0,30,0.5,6,0.5,0x00ffff); addWall(4.8,0,44,0.5,6,0.5,0x00ffff);
+
+    buildRoomHollow(0,0,73,30,30,30,['back','left','right']);
+    addWall(-10,0,57,10,30,2); addWall(10,0,57,10,30,2);
+    addWall(0,10,57,10,10,2); addWall(0,-10,57,10,10,2);
+    addWall(16,0,83,2,30,10); addWall(16,0,63,2,30,10);
+    addWall(16,10,73,2,10,10); addWall(16,-10,73,2,10,10);
+    addWall(-16,0,83,2,30,10); addWall(-16,0,63,2,30,10);
+    addWall(-16,10,73,2,10,10); addWall(-16,-10,73,2,10,10);
+    addWall(0,-14,73,4,1,4,0x0055ff);
+
+    buildRoomHollow(-37,0,73,40,10,10,['left','right']);
+    addWall(-37,4.8,73,20,0.5,2,0xffaa00);
+
+    buildRoomHollow(-74,0,73,30,30,40,['right']);
+    addWall(-58,0,88,2,30,10); addWall(-58,0,58,2,30,10);
+    addWall(-58,10,73,2,10,10); addWall(-58,-10,73,2,10,10);
+    addGravityZone(-74,0,73,28,28,38,0,-15,0);
+
+    createFloatingCrate(8,2,8); createFloatingCrate(-8,-5,-4);
+    createFloatingCrate(0,-2,25); createFloatingCrate(0,2,45);
+    createFloatingCrate(0,0,73); createFloatingCrate(-70,-12,73); createFloatingCrate(-78,-12,80);
+
+    // Starfield
+    const starGeo = new THREE.BufferGeometry(); const starCount = 8000;
+    const starArr = new Float32Array(starCount*3), starCol = new Float32Array(starCount*3);
+    for(let i=0;i<starCount;i++){
+        const r=300+Math.random()*200,th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1);
+        starArr[i*3]=r*Math.sin(ph)*Math.cos(th);starArr[i*3+1]=r*Math.sin(ph)*Math.sin(th);starArr[i*3+2]=r*Math.cos(ph);
+        const c=new THREE.Color().setHSL(0.55+Math.random()*0.1,0.8,0.4+Math.random()*0.6);
+        starCol[i*3]=c.r;starCol[i*3+1]=c.g;starCol[i*3+2]=c.b;
+    }
+    starGeo.setAttribute('position',new THREE.BufferAttribute(starArr,3));
+    starGeo.setAttribute('color',new THREE.BufferAttribute(starCol,3));
+    scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({size:1.2,vertexColors:true,transparent:true,opacity:0.9})));
+
+    // =======================================================================
+    // LOOT POD & DOOR 3D OBJECTS
+    // =======================================================================
+    const lootPodMeshes = {};  // id → THREE.Mesh
+    const doorMeshes = {};     // id → THREE.Mesh
+
+    function createLootPodMesh(id, pos) {
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(
+            new THREE.OctahedronGeometry(1, 0),
+            new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xff6600, emissiveIntensity: 0.5, metalness: 0.8, roughness: 0.3 })
+        );
+        group.add(body);
+        // Glow ring
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(1.3, 0.08, 8, 32),
+            new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.4 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        group.add(ring);
+        group.position.set(pos.x, pos.y, pos.z);
+        scene.add(group);
+        lootPodMeshes[id] = group;
+        return group;
+    }
+
+    function createDoorMesh(id, pos) {
+        const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(10, 10, 0.5),
+            new THREE.MeshStandardMaterial({ color: 0x556677, emissive: 0x112233, metalness: 0.9, roughness: 0.3, transparent: true, opacity: 0.7 })
+        );
+        mesh.position.set(pos.x, pos.y, pos.z);
+        scene.add(mesh);
+        doorMeshes[id] = mesh;
+        return mesh;
+    }
+
+    // =======================================================================
+    // REMOTE PLAYER MANAGEMENT
+    // =======================================================================
+    const remotePlayers = {};  // id → Player
+
+    function getOrCreateRemotePlayer(id, pos) {
+        if (remotePlayers[id]) return remotePlayers[id];
+        const idx = Object.keys(remotePlayers).length + 1;
+        const rp = new Player(scene, new THREE.Vector3(pos.x, pos.y, pos.z), idx);
+        remotePlayers[id] = rp;
+        return rp;
+    }
+
+    function removeRemotePlayer(id) {
+        if (remotePlayers[id]) {
+            remotePlayers[id].destroy();
+            delete remotePlayers[id];
+        }
+    }
+
+    // =======================================================================
+    // LOCAL PLAYER INIT (placeholder — will be repositioned by server welcome)
+    // =======================================================================
+    let localPlayer = new Player(scene, new THREE.Vector3(0, -8.5, 0), 0);
+    camera.position.set(0, -6, 8);
+    controls.target.copy(localPlayer.position);
+    controls.update();
+
+    // =======================================================================
+    // INPUT
+    // =======================================================================
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup',   e => keys[e.code] = false);
+
+    const statusText = document.getElementById('statusText');
+    const netStatusEl = document.getElementById('netStatus');
+    const playerEntriesEl = document.getElementById('playerEntries');
+
+    // =======================================================================
+    // NETWORKING SETUP
+    // =======================================================================
+    // Determine WebSocket URL. When opened via file://, location.host is empty,
+    // so we fall back to localhost:3000 where the server runs.
+    const wsHost = location.host || 'localhost:3000';
+    const wsProtocol = location.protocol === 'https:' ? 'wss' : 'ws';
+    const wsUrl = `${wsProtocol}://${wsHost}`;
+    console.log('[GAME] Connecting to WebSocket:', wsUrl);
+    const net = new GravityNet(wsUrl);
+
+    net.onConnected(() => {
+        netStatusEl.innerText = 'NET: Connected';
+        netStatusEl.style.color = '#00ffaa';
+    });
+
+    net.onDisconnected(() => {
+        netStatusEl.innerText = 'NET: Disconnected';
+        netStatusEl.style.color = '#ff4444';
+    });
+
+    net.onWelcome((msg) => {
+        console.log('[GAME] Welcome! Player ID =', msg.id);
+        // Reposition local player to server-assigned spawn
+        localPlayer.position.set(msg.spawn.x, msg.spawn.y, msg.spawn.z);
+        localPlayer.velocity.set(0, 0, 0);
+        localPlayer.collider.center.copy(localPlayer.position);
+        localPlayer.mesh.position.copy(localPlayer.position);
+
+        // Create loot pod meshes
+        for (const pod of msg.lootPods) {
+            createLootPodMesh(pod.id, pod.pos);
+        }
+        // Create door meshes
+        for (const door of msg.doors) {
+            createDoorMesh(door.id, door.pos);
+        }
+        // Create existing remote players
+        for (const rp of msg.players) {
+            if (rp.id !== msg.id) {
+                getOrCreateRemotePlayer(rp.id, rp.pos);
+            }
+        }
+        updatePlayerList();
+    });
+
+    net.onPlayerJoin((msg) => {
+        getOrCreateRemotePlayer(msg.id, msg.pos);
+        updatePlayerList();
+    });
+
+    net.onPlayerLeave((msg) => {
+        removeRemotePlayer(msg.id);
+        updatePlayerList();
+    });
+
+    net.onGrabResult((msg) => {
+        console.log(`[GAME] Player ${msg.playerId} grabbed ${msg.podId}`);
+    });
+
+    net.onSnapshot((snapshot) => {
+        // --- Reconcile local player ---
+        const myState = snapshot.players.find(p => p.id === snapshot.yourId);
+        if (myState) {
+            net.reconcile(myState, localPlayer, (input) => {
+                input._forceReplay = true;
+                localPlayer.applyInput(input, 1/60);
+                localPlayer.update(1/60);
+                localPlayer.resolveCollisions();
+            });
+        }
+
+        // --- Interpolate remote players ---
+        const remoteIds = net.getRemotePlayerIds();
+        for (const id of remoteIds) {
+            const interp = net.interpolateRemotePlayer(id);
+            if (interp) {
+                const rp = getOrCreateRemotePlayer(id, interp.pos);
+                // Smooth interpolation toward target
+                rp.position.lerp(new THREE.Vector3(interp.pos.x, interp.pos.y, interp.pos.z), 0.3);
+                rp.velocity.set(interp.vel.x, interp.vel.y, interp.vel.z);
+                rp.collider.center.copy(rp.position);
+                rp.mesh.position.copy(rp.position);
+                if (interp.rot) {
+                    rp.mesh.quaternion.slerp(new THREE.Quaternion(interp.rot.x, interp.rot.y, interp.rot.z, interp.rot.w), 0.3);
+                }
+            }
+        }
+
+        // --- Sync objects (loot pods, doors) ---
+        const objects = net.getLatestObjects();
+        for (const obj of objects) {
+            if (obj.type === 'lootPod') {
+                const mesh = lootPodMeshes[obj.id];
+                if (mesh) {
+                    mesh.position.lerp(new THREE.Vector3(obj.pos.x, obj.pos.y, obj.pos.z), 0.3);
+                    mesh.visible = obj.state !== 'held' || obj.holder === net.localId;
+                    // Spin animation
+                    mesh.rotation.y += 0.02;
+                }
+            }
+            if (obj.type === 'door') {
+                const mesh = doorMeshes[obj.id];
+                if (mesh) {
+                    if (obj.state === 'open') {
+                        mesh.scale.y = THREE.MathUtils.lerp(mesh.scale.y, 0.1, 0.1);
+                        mesh.material.opacity = THREE.MathUtils.lerp(mesh.material.opacity, 0.2, 0.1);
+                    } else {
+                        mesh.scale.y = THREE.MathUtils.lerp(mesh.scale.y, 1.0, 0.1);
+                        mesh.material.opacity = THREE.MathUtils.lerp(mesh.material.opacity, 0.7, 0.1);
+                    }
+                }
+            }
+        }
+
+        updatePlayerList();
+    });
+
+    function updatePlayerList() {
+        let html = `<div class="player-entry"><span class="player-dot" style="background:#${PLAYER_COLORS[0].toString(16).padStart(6,'0')}"></span> You (P${net.localId || '?'})</div>`;
+        for (const id in remotePlayers) {
+            const idx = Object.keys(remotePlayers).indexOf(id) + 1;
+            const col = PLAYER_COLORS[idx % PLAYER_COLORS.length];
+            html += `<div class="player-entry"><span class="player-dot" style="background:#${col.toString(16).padStart(6,'0')}"></span> Player ${id}</div>`;
+        }
+        playerEntriesEl.innerHTML = html;
+    }
+
+    // =======================================================================
+    // MINIMAP
+    // =======================================================================
+    const minimap = new Minimap({ size: 220, scale: 1.8 });
+
+    // =======================================================================
+    // GAME LOOP
+    // =======================================================================
+    const FIXED_DT = 1 / 60;
+    let accumulator = 0;
+    let lastTime = performance.now();
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        const now = performance.now();
+        let frameTime = Math.min((now - lastTime) / 1000, 0.25);
+        lastTime = now;
+        accumulator += frameTime;
+
+        while (accumulator >= FIXED_DT) {
+            physicsUpdate(FIXED_DT);
+            accumulator -= FIXED_DT;
+        }
+
+        // Camera follow
+        controls.target.copy(localPlayer.position);
+        controls.update();
+
+        // Update minimap
+        const remoteForMinimap = [];
+        const latestObjects = net.getLatestObjects();
+        for (const id in remotePlayers) {
+            remoteForMinimap.push({ id: parseInt(id), pos: remotePlayers[id].position });
+        }
+        const lootForMinimap = latestObjects.filter(o => o.type === 'lootPod');
+        const doorsForMinimap = latestObjects.filter(o => o.type === 'door');
+        minimap.update(localPlayer, remoteForMinimap, lootForMinimap, doorsForMinimap);
+
+        renderer.render(scene, camera);
+    }
+
+    function physicsUpdate(dt) {
+        // --- Nearest wall distance ---
+        let minDistanceToWall = Infinity;
+        for (const w of walls) {
+            const cp = w.aabb.closestPoint(localPlayer.collider.center);
+            const dist = cp.distanceTo(localPlayer.collider.center);
+            if (dist < minDistanceToWall) minDistanceToWall = dist;
+        }
+
+        // --- HUD ---
+        const pushReach = localPlayer.collider.radius + 2.5;
+        if (minDistanceToWall <= pushReach) {
+            statusText.innerText = "Surface detected. Push engines ready.";
+            statusText.style.color = "#00ffaa";
+        } else {
+            statusText.innerText = "Floating in Void. Too far to push.";
+            statusText.style.color = "#ff4444";
+        }
+
+        // --- Gather input ---
+        let dx = 0, dy = 0, dz = 0;
+        if (keys['KeyW']) dz -= 1;
+        if (keys['KeyS']) dz += 1;
+        if (keys['KeyA']) dx -= 1;
+        if (keys['KeyD']) dx += 1;
+        if (keys['Space']) dy += 1;
+        if (keys['ShiftLeft']) dy -= 1;
+
+        // Action keys
+        let action = null;
+        if (keys['KeyE']) { action = 'grab'; keys['KeyE'] = false; }
+        if (keys['KeyF']) { action = 'interact'; keys['KeyF'] = false; }
+        if (keys['KeyQ']) { net.sendDrop(); keys['KeyQ'] = false; }
+
+        // Camera basis for directional push
+        const camFwd = new THREE.Vector3(); camera.getWorldDirection(camFwd);
+        let camRight = new THREE.Vector3().crossVectors(camFwd, camera.up).normalize();
+        if (camRight.lengthSq() < 0.001) camRight.set(1, 0, 0);
+        const camUp = new THREE.Vector3().crossVectors(camRight, camFwd).normalize();
+
+        const camBasis = {
+            fwd:   { x: camFwd.x,   y: camFwd.y,   z: camFwd.z },
+            right: { x: camRight.x, y: camRight.y, z: camRight.z },
+            up:    { x: camUp.x,    y: camUp.y,    z: camUp.z }
         };
 
-        function createPlayerMesh() {
-            const group = new THREE.Group();
-
-            const headGeometry = new THREE.SphereGeometry(0.25, 16, 16);
-            const headMaterial = new THREE.MeshStandardMaterial({
-                color: 0x88ddff,
-                metalness: 0.5,
-                roughness: 0.3,
-                emissive: 0x001a33
-            });
-            const head = new THREE.Mesh(headGeometry, headMaterial);
-            head.position.y = 0.5;
-            group.add(head);
-
-            const torsoGeometry = new THREE.CylinderGeometry(0.25, 0.22, 0.55, 12);
-            const torsoMaterial = new THREE.MeshStandardMaterial({
-                color: 0x00dd99,
-                metalness: 0.4,
-                roughness: 0.5,
-                emissive: 0x002211
-            });
-            const torso = new THREE.Mesh(torsoGeometry, torsoMaterial);
-            torso.position.y = 0.05;
-            group.add(torso);
-
-            const armGeometry = new THREE.CylinderGeometry(0.08, 0.07, 0.4, 8);
-            const armMaterial = new THREE.MeshStandardMaterial({
-                color: 0x88ddff,
-                metalness: 0.5,
-                roughness: 0.4,
-                emissive: 0x001a33
-            });
-
-            const leftArm = new THREE.Mesh(armGeometry, armMaterial);
-            leftArm.position.set(-0.22, 0.2, 0);
-            leftArm.rotation.z = 0.3;
-            group.add(leftArm);
-
-            const rightArm = new THREE.Mesh(armGeometry, armMaterial);
-            rightArm.position.set(0.22, 0.2, 0);
-            rightArm.rotation.z = -0.3;
-            group.add(rightArm);
-
-            const legGeometry = new THREE.CylinderGeometry(0.1, 0.09, 0.4, 8);
-            const legMaterial = new THREE.MeshStandardMaterial({
-                color: 0x00dd99,
-                metalness: 0.3,
-                roughness: 0.6,
-                emissive: 0x001100
-            });
-
-            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
-            leftLeg.position.set(-0.1, -0.35, 0);
-            group.add(leftLeg);
-
-            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
-            rightLeg.position.set(0.1, -0.35, 0);
-            group.add(rightLeg);
-
-            const visorGeometry = new THREE.SphereGeometry(0.12, 8, 8);
-            const visorMaterial = new THREE.MeshStandardMaterial({
-                color: 0x00ffff,
-                metalness: 0.8,
-                roughness: 0.1,
-                emissive: 0x003333
-            });
-            const visor = new THREE.Mesh(visorGeometry, visorMaterial);
-            visor.position.set(0, 0.52, 0.15);
-            group.add(visor);
-
-            return group;
-        }
-
-        player.mesh = createPlayerMesh();
-        player.mesh.position.copy(player.position);
-        scene.add(player.mesh);
-
-        const walls = [];
-        const gravityZones = [];
-        const rooms = [];
-
-        function createWall(x, y, z, width, height, depth, color = 0x334466) {
-            const geometry = new THREE.BoxGeometry(width, height, depth);
-            const material = new THREE.MeshStandardMaterial({
-                color: color,
-                metalness: 0.4,
-                roughness: 0.6
-            });
-            const mesh = new THREE.Mesh(geometry, material);
-            mesh.position.set(x, y, z);
-            mesh.receiveShadow = true;
-            mesh.castShadow = true;
-            scene.add(mesh);
-
-            const aabb = {
-                min: new THREE.Vector3(x - width/2, y - height/2, z - depth/2),
-                max: new THREE.Vector3(x + width/2, y + height/2, z + depth/2),
-                mesh: mesh
-            };
-            walls.push(aabb);
-            return aabb;
-        }
-
-        function createRoom(x, y, z, width, height, depth, name, gravityVector, color) {
-            const room = {
-                min: new THREE.Vector3(x - width/2, y - height/2, z - depth/2),
-                max: new THREE.Vector3(x + width/2, y + height/2, z + depth/2),
-                name: name,
-                gravity: gravityVector.clone(),
-                color: color
-            };
-            rooms.push(room);
-
-            createWall(x, y, z - depth/2, width, height, 0.3, 0x445588);
-            createWall(x, y, z + depth/2, width, height, 0.3, 0x445588);
-            createWall(x - width/2, y, z, 0.3, height, depth, 0x445588);
-            createWall(x + width/2, y, z, 0.3, height, depth, 0x445588);
-            createWall(x, y - height/2, z, width, 0.3, depth, 0x334466);
-            createWall(x, y + height/2, z, width, 0.3, depth, 0x334466);
-
-            const zoneGeometry = new THREE.BoxGeometry(width * 0.95, height * 0.95, depth * 0.95);
-            const zoneMaterial = new THREE.MeshBasicMaterial({
-                color: color,
-                transparent: true,
-                opacity: 0.08
-            });
-            const zoneMesh = new THREE.Mesh(zoneGeometry, zoneMaterial);
-            zoneMesh.position.set(x, y, z);
-            scene.add(zoneMesh);
-
-            const wireframeGeometry = new THREE.EdgesGeometry(zoneGeometry);
-            const wireframeMaterial = new THREE.LineBasicMaterial({
-                color: color,
-                transparent: true,
-                opacity: 0.3
-            });
-            const wireframe = new THREE.LineSegments(wireframeGeometry, wireframeMaterial);
-            zoneMesh.add(wireframe);
-
-            return room;
-        }
-
-        function createGravityZone(x, y, z, width, height, depth, gravityVector, color) {
-            const geometry = new THREE.BoxGeometry(width, height, depth);
-            const material = new THREE.MeshBasicMaterial({
-                color: color,
-                transparent: true,
-                opacity: 0.12
-            });
-            const mesh = new THREE.Mesh(geometry, material);
-            mesh.position.set(x, y, z);
-            scene.add(mesh);
-
-            const zone = {
-                min: new THREE.Vector3(x - width/2, y - height/2, z - depth/2),
-                max: new THREE.Vector3(x + width/2, y + height/2, z + depth/2),
-                gravity: gravityVector.clone(),
-                mesh: mesh,
-                name: `Zone_${gravityZones.length}`
-            };
-            gravityZones.push(zone);
-            return zone;
-        }
-
-        createRoom(0, 10, 0, 25, 15, 30, "DOCKING BAY", new THREE.Vector3(0, 0, 0), 0x00aa88);
-        createRoom(-25, 10, 0, 20, 15, 20, "CARGO HOLD", new THREE.Vector3(0, -9.8, 0), 0xff6633);
-        createRoom(25, 10, 0, 20, 15, 20, "ENGINE ROOM", new THREE.Vector3(0, 9.8, 0), 0x0066ff);
-        createRoom(0, 10, -25, 20, 15, 20, "LABORATORY", new THREE.Vector3(-9.8, 0, 0), 0x00ff00);
-        createRoom(0, 10, 25, 20, 15, 20, "VAULT", new THREE.Vector3(9.8, 0, 0), 0xff00ff);
-
-        createGravityZone(0, 10, 0, 3, 15, 5, new THREE.Vector3(0, 0, 0), 0x00ffff);
-
-        const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
-        scene.add(ambientLight);
-
-        const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
-        keyLight.position.set(10, 20, 10);
-        keyLight.castShadow = true;
-        keyLight.shadow.camera.left = -30;
-        keyLight.shadow.camera.right = 30;
-        keyLight.shadow.camera.top = 30;
-        keyLight.shadow.camera.bottom = -30;
-        scene.add(keyLight);
-
-        const fillLight = new THREE.DirectionalLight(0x4444ff, 0.3);
-        fillLight.position.set(-10, 10, -10);
-        scene.add(fillLight);
-
-        const keys = {};
-        document.addEventListener('keydown', (e) => keys[e.code] = true);
-        document.addEventListener('keyup', (e) => keys[e.code] = false);
-
-        let mouseX = 0, mouseY = 0;
-        let isPointerLocked = false;
-
-        document.addEventListener('mousemove', (e) => {
-            if (isPointerLocked) {
-                mouseX += e.movementX * 0.002;
-                mouseY += e.movementY * 0.002;
-                mouseY = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, mouseY));
-            }
-        });
-
-        document.addEventListener('click', () => {
-            if (!isPointerLocked) {
-                renderer.domElement.requestPointerLock();
-            }
-        });
-
-        document.addEventListener('pointerlockchange', () => {
-            isPointerLocked = document.pointerLockElement === renderer.domElement;
-        });
-
-        function findNearestSurface(position) {
-            let nearestDist = Infinity;
-            let nearestNormal = new THREE.Vector3(0, 1, 0);
-            let nearestPoint = position.clone();
-
-            walls.forEach(wall => {
-                const closestPoint = new THREE.Vector3(
-                    Math.max(wall.min.x, Math.min(position.x, wall.max.x)),
-                    Math.max(wall.min.y, Math.min(position.y, wall.max.y)),
-                    Math.max(wall.min.z, Math.min(position.z, wall.max.z))
-                );
-
-                const dist = position.distanceTo(closestPoint);
-                if (dist < nearestDist) {
-                    nearestDist = dist;
-                    nearestPoint = closestPoint;
-
-                    const center = new THREE.Vector3(
-                        (wall.min.x + wall.max.x) / 2,
-                        (wall.min.y + wall.max.y) / 2,
-                        (wall.min.z + wall.max.z) / 2
-                    );
-                    const size = new THREE.Vector3(
-                        wall.max.x - wall.min.x,
-                        wall.max.y - wall.min.y,
-                        wall.max.z - wall.min.z
-                    );
-
-                    const dx = Math.abs(closestPoint.x - center.x) / (size.x / 2);
-                    const dy = Math.abs(closestPoint.y - center.y) / (size.y / 2);
-                    const dz = Math.abs(closestPoint.z - center.z) / (size.z / 2);
-
-                    if (dx > dy && dx > dz) {
-                        nearestNormal = new THREE.Vector3(Math.sign(closestPoint.x - center.x), 0, 0);
-                    } else if (dy > dz) {
-                        nearestNormal = new THREE.Vector3(0, Math.sign(closestPoint.y - center.y), 0);
-                    } else {
-                        nearestNormal = new THREE.Vector3(0, 0, Math.sign(closestPoint.z - center.z));
-                    }
-                }
-            });
-
-            return { normal: nearestNormal, distance: nearestDist, point: nearestPoint };
-        }
-
-        function applyImpulse(direction, strength = 8) {
-            const surface = findNearestSurface(player.position);
-
-            if (surface.distance < 5) {
-                const worldDir = direction.clone();
-                player.velocity.add(worldDir.multiplyScalar(strength));
+        // --- Send input to server + local prediction ---
+        const hasInput = (dx !== 0 || dy !== 0 || dz !== 0 || action);
+        if (hasInput || action) {
+            const input = net.sendInput(dx, dy, dz, action, camBasis);
+            if (input) {
+                // Local prediction: apply immediately
+                localPlayer.applyInput(input, dt);
             }
         }
 
-        function checkGravityZones() {
-            player.currentZone = null;
-            player.gravity.set(0, 0, 0);
-            let currentRoom = null;
+        // --- Simulate local player physics ---
+        localPlayer.update(dt);
+        localPlayer.resolveCollisions();
+    }
 
-            rooms.forEach(room => {
-                const isInside =
-                    player.position.x >= room.min.x && player.position.x <= room.max.x &&
-                    player.position.y >= room.min.y && player.position.y <= room.max.y &&
-                    player.position.z >= room.min.z && player.position.z <= room.max.z;
+    // Resize
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
 
-                if (isInside) {
-                    currentRoom = room;
-                    player.currentZone = room.name;
-                    player.gravity.copy(room.gravity);
-                }
-            });
-
-            gravityZones.forEach(zone => {
-                const isInside =
-                    player.position.x >= zone.min.x && player.position.x <= zone.max.x &&
-                    player.position.y >= zone.min.y && player.position.y <= zone.max.y &&
-                    player.position.z >= zone.min.z && player.position.z <= zone.max.z;
-
-                if (isInside) {
-                    player.gravity.copy(zone.gravity);
-                }
-            });
-
-            if (!currentRoom) {
-                player.currentZone = "OUTSIDE STATION";
-            }
-        }
-
-        function containPlayer() {
-            let withinBounds = false;
-
-            rooms.forEach(room => {
-                const isInside =
-                    player.position.x >= room.min.x && player.position.x <= room.max.x &&
-                    player.position.y >= room.min.y && player.position.y <= room.max.y &&
-                    player.position.z >= room.min.z && player.position.z <= room.max.z;
-
-                if (isInside) {
-                    withinBounds = true;
-                    const margin = 0.8;
-
-                    if (player.position.x < room.min.x + margin) {
-                        player.position.x = room.min.x + margin;
-                        player.velocity.x *= -0.6;
-                    }
-                    if (player.position.x > room.max.x - margin) {
-                        player.position.x = room.max.x - margin;
-                        player.velocity.x *= -0.6;
-                    }
-                    if (player.position.y < room.min.y + margin) {
-                        player.position.y = room.min.y + margin;
-                        player.velocity.y *= -0.6;
-                    }
-                    if (player.position.y > room.max.y - margin) {
-                        player.position.y = room.max.y - margin;
-                        player.velocity.y *= -0.6;
-                    }
-                    if (player.position.z < room.min.z + margin) {
-                        player.position.z = room.min.z + margin;
-                        player.velocity.z *= -0.6;
-                    }
-                    if (player.position.z > room.max.z - margin) {
-                        player.position.z = room.max.z - margin;
-                        player.velocity.z *= -0.6;
-                    }
-                }
-            });
-
-            if (!withinBounds) {
-                player.position.copy(new THREE.Vector3(0, 10, 0));
-                player.velocity.set(0, 0, 0);
-            }
-        }
-
-        function sphereAABBCollision(sphereCenter, sphereRadius, aabb) {
-            const closestPoint = new THREE.Vector3(
-                Math.max(aabb.min.x, Math.min(sphereCenter.x, aabb.max.x)),
-                Math.max(aabb.min.y, Math.min(sphereCenter.y, aabb.max.y)),
-                Math.max(aabb.min.z, Math.min(sphereCenter.z, aabb.max.z))
-            );
-
-            const distance = sphereCenter.distanceTo(closestPoint);
-
-            if (distance < sphereRadius) {
-                const normal = new THREE.Vector3().subVectors(sphereCenter, closestPoint).normalize();
-                if (normal.length() === 0) {
-                    const center = new THREE.Vector3(
-                        (aabb.min.x + aabb.max.x) / 2,
-                        (aabb.min.y + aabb.max.y) / 2,
-                        (aabb.min.z + aabb.max.z) / 2
-                    );
-                    normal.subVectors(sphereCenter, center).normalize();
-                }
-
-                const penetration = sphereRadius - distance;
-                return { collided: true, normal, penetration, closestPoint };
-            }
-
-            return { collided: false };
-        }
-
-        function resolveCollisions() {
-            const capsuleRadius = player.radius;
-
-            walls.forEach(wall => {
-                const collision = sphereAABBCollision(player.position, capsuleRadius + player.height/2, wall);
-
-                if (collision.collided) {
-                    player.position.add(collision.normal.clone().multiplyScalar(collision.penetration));
-
-                    const velocityAlongNormal = player.velocity.dot(collision.normal);
-                    if (velocityAlongNormal < 0) {
-                        const restitution = 0.4;
-                        const normalComponent = collision.normal.clone().multiplyScalar(velocityAlongNormal);
-                        player.velocity.sub(normalComponent.multiplyScalar(1 + restitution));
-
-                        const tangentialVelocity = player.velocity.clone().sub(
-                            collision.normal.clone().multiplyScalar(player.velocity.dot(collision.normal))
-                        );
-                        player.velocity.copy(tangentialVelocity.multiplyScalar(0.95));
-                    }
-                }
-            });
-        }
-
-        function updatePhysics(deltaTime) {
-            checkGravityZones();
-
-            player.velocity.add(player.gravity.clone().multiplyScalar(deltaTime));
-
-            const dampingFactor = Math.pow(0.995, deltaTime * 60);
-            player.velocity.multiplyScalar(dampingFactor);
-
-            player.position.add(player.velocity.clone().multiplyScalar(deltaTime));
-
-            resolveCollisions();
-            containPlayer();
-
-            player.mesh.position.copy(player.position);
-        }
-
-        function handleInput() {
-            const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, mouseX, 0));
-            const right = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, mouseX, 0));
-            const up = new THREE.Vector3(0, 1, 0);
-
-            if (keys['KeyW']) {
-                applyImpulse(forward);
-                keys['KeyW'] = false;
-            }
-            if (keys['KeyS']) {
-                applyImpulse(forward.clone().negate());
-                keys['KeyS'] = false;
-            }
-            if (keys['KeyA']) {
-                applyImpulse(right.clone().negate());
-                keys['KeyA'] = false;
-            }
-            if (keys['KeyD']) {
-                applyImpulse(right);
-                keys['KeyD'] = false;
-            }
-            if (keys['Space']) {
-                applyImpulse(up);
-                keys['Space'] = false;
-            }
-            if (keys['ShiftLeft']) {
-                applyImpulse(up.clone().negate());
-                keys['ShiftLeft'] = false;
-            }
-        }
-
-        function updateCamera() {
-            const distance = 5;
-            const cameraOffset = new THREE.Vector3(
-                Math.sin(mouseX) * Math.cos(mouseY) * distance,
-                Math.sin(mouseY) * distance,
-                Math.cos(mouseX) * Math.cos(mouseY) * distance
-            );
-
-            camera.position.copy(player.position).add(cameraOffset);
-            camera.lookAt(player.position);
-        }
-
-        function updateUI() {
-            const vel = player.velocity.length();
-            document.getElementById('velocity').textContent = vel.toFixed(2);
-            document.getElementById('zone').textContent = player.currentZone || 'UNKNOWN';
-            document.getElementById('gravity').textContent = Math.sqrt(
-                player.gravity.x ** 2 + player.gravity.y ** 2 + player.gravity.z ** 2
-            ).toFixed(2);
-            document.getElementById('status').textContent = vel > 15 ? 'HIGH VELOCITY' : 'OPERATIONAL';
-
-            const roomName = document.getElementById('roomName');
-            if (player.currentZone && player.currentZone !== 'OUTSIDE STATION' && !roomName.classList.contains('active')) {
-                roomName.textContent = player.currentZone;
-                roomName.classList.add('active');
-                setTimeout(() => roomName.classList.remove('active'), 3000);
-            }
-        }
-
-        const fixedTimeStep = 1 / 60;
-        let lastTime = performance.now();
-        let accumulator = 0;
-
-        function animate(currentTime) {
-            requestAnimationFrame(animate);
-
-            const deltaTime = Math.min((currentTime - lastTime) / 1000, 0.1);
-            lastTime = currentTime;
-            accumulator += deltaTime;
-
-            while (accumulator >= fixedTimeStep) {
-                handleInput();
-                updatePhysics(fixedTimeStep);
-                accumulator -= fixedTimeStep;
-            }
-
-            updateCamera();
-            updateUI();
-            renderer.render(scene, camera);
-        }
-
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        animate(performance.now());
-    </script>
+    animate();
+</script>
 </body>
 </html>

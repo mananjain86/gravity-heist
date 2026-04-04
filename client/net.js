@@ -46,6 +46,8 @@ class GravityNet {
         this._onError = null;
         this._onConnected = null;
         this._onDisconnected = null;
+        this._onMissionComplete = null;
+        this._onPlayerCaught = null;
 
         // ---- Auto-connect ----
         this._connect();
@@ -79,6 +81,17 @@ class GravityNet {
 
     /** Register callback: disconnected() */
     onDisconnected(cb)  { this._onDisconnected = cb; }
+
+    /** missionComplete({ playerId, message }) */
+    onMissionComplete(cb) { this._onMissionComplete = cb; }
+
+    /** playerCaught({ playerId, guardId, message }) */
+    onPlayerCaught(cb) { this._onPlayerCaught = cb; }
+
+    /** Drop queued inputs so reconciliation does not replay thrust after server freeze (e.g. busted). */
+    clearInputHistory() {
+        this.inputHistory = [];
+    }
 
     /**
      * Send an input packet to the server and record it for prediction.
@@ -120,6 +133,11 @@ class GravityNet {
     /** Send a drop command (release held loot pod) */
     sendDrop() {
         this._send({ type: 'drop' });
+    }
+
+    /** Teleport to spawn and clear velocity (server also drops held loot) */
+    sendResetStuck() {
+        this._send({ type: 'reset_stuck' });
     }
 
     /**
@@ -350,6 +368,14 @@ class GravityNet {
             case 'error':
                 console.error('[NET] Server error:', msg.message);
                 if (this._onError) this._onError(msg.message);
+                break;
+
+            case 'mission_complete':
+                if (this._onMissionComplete) this._onMissionComplete(msg);
+                break;
+
+            case 'player_caught':
+                if (this._onPlayerCaught) this._onPlayerCaught(msg);
                 break;
         }
     }

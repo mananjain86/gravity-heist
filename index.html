@@ -62,11 +62,208 @@
             position: absolute;
             top: 50%;
             left: 50%;
-            width: 10px;
-            height: 10px;
-            border: 2px solid rgba(0, 255, 255, 0.5);
-            border-radius: 50%;
+            width: 22px;
+            height: 22px;
             transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 50;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(0, 255, 230, 0.75);
+            box-shadow: 0 0 6px rgba(0, 255, 230, 0.4);
+        }
+        #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+        #crosshair::after { top: 50%; left: 0; width: 100%; height: 2px; transform: translateY(-50%); }
+        #crosshair .dot {
+            position: absolute;
+            left: 50%; top: 50%;
+            width: 4px; height: 4px;
+            margin: -2px 0 0 -2px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.9);
+        }
+        #interactionHint {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #e8f4ff;
+            font-size: 0.95rem;
+            text-align: center;
+            background: rgba(8, 14, 28, 0.88);
+            padding: 10px 22px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 229, 255, 0.35);
+            pointer-events: none;
+            z-index: 60;
+            min-width: 200px;
+        }
+        #objectiveHud {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 55;
+        }
+        #objectiveHud .marker {
+            position: absolute;
+            width: 0;
+            height: 0;
+            margin-left: -10px;
+            margin-top: -16px;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-bottom: 16px solid #ffee66;
+            filter: drop-shadow(0 0 8px rgba(255, 220, 80, 0.9));
+            display: none;
+        }
+        #helpOverlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(4, 8, 16, 0.92);
+            color: #dde8f0;
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+        }
+        #helpOverlay.visible { display: flex; }
+        #helpOverlay .panel {
+            max-width: 480px;
+            padding: 28px 32px;
+            border-radius: 16px;
+            border: 1px solid #335577;
+            background: rgba(12, 18, 32, 0.98);
+            line-height: 1.55;
+        }
+        #helpOverlay h2 { color: #00e5ff; margin-top: 0; }
+        #helpOverlay kbd {
+            background: #1a2535;
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid #445566;
+        }
+        #missionToast {
+            position: fixed;
+            top: 28%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background: linear-gradient(135deg, rgba(0, 60, 50, 0.95), rgba(0, 30, 40, 0.98));
+            color: #7fffd4;
+            padding: 24px 40px;
+            border-radius: 14px;
+            border: 2px solid #00ffaa;
+            font-size: 1.25rem;
+            text-align: center;
+            z-index: 3000;
+            display: none;
+            pointer-events: none;
+            box-shadow: 0 0 40px rgba(0, 255, 180, 0.25);
+        }
+        #missionToast.show { display: block; animation: popIn 0.45s ease forwards; }
+        @keyframes popIn { to { transform: translate(-50%, -50%) scale(1); } }
+        #btnReset {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1500;
+            padding: 10px 16px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            border-radius: 8px;
+            border: 1px solid #5566aa;
+            background: rgba(20, 28, 48, 0.95);
+            color: #aaccee;
+        }
+        #btnReset:hover { background: rgba(35, 48, 80, 0.98); color: #fff; }
+        #lootHud {
+            position: fixed;
+            bottom: 148px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 18px;
+            border-radius: 10px;
+            background: rgba(20, 35, 30, 0.92);
+            border: 1px solid rgba(0, 255, 180, 0.35);
+            color: #a8ffd8;
+            font-size: 0.88rem;
+            z-index: 58;
+            pointer-events: none;
+            display: none;
+        }
+        #lootHud.visible { display: block; }
+        #caughtOverlay, #tutorialOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(8, 4, 12, 0.88);
+            pointer-events: auto;
+        }
+        #caughtOverlay.visible, #tutorialOverlay.visible { display: flex; }
+        #caughtOverlay .caughtPanel {
+            text-align: center;
+            padding: 32px 48px;
+            border-radius: 16px;
+            border: 2px solid #ff4466;
+            background: rgba(40, 12, 20, 0.95);
+            color: #ffccd0;
+            max-width: 420px;
+        }
+        #caughtOverlay h2 { color: #ff5566; margin-top: 0; }
+        #tutorialOverlay .tutPanel {
+            max-width: 520px;
+            padding: 28px 32px;
+            border-radius: 16px;
+            border: 1px solid #00aacc;
+            background: rgba(10, 18, 32, 0.98);
+            color: #d0e0f0;
+            line-height: 1.55;
+        }
+        #tutorialOverlay h2 { color: #00e5ff; margin-top: 0; font-size: 1.1rem; }
+        #tutorialOverlay .tutNav { margin-top: 20px; display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
+        #tutorialOverlay button {
+            padding: 10px 18px;
+            border-radius: 8px;
+            border: 1px solid #446688;
+            background: #1a2838;
+            color: #cce0ff;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        #tutorialOverlay button.primary { background: #0a4a5c; border-color: #00aacc; color: #fff; }
+        #phaseBadge {
+            position: fixed;
+            top: 48px;
+            right: 16px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            z-index: 45;
+            pointer-events: none;
+            display: none;
+            background: rgba(0, 80, 60, 0.9);
+            color: #7fffd4;
+            border: 1px solid #00cc99;
+        }
+        #phaseBadge.show { display: block; }
+        #missionBriefBar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 8px 16px;
+            text-align: center;
+            font-size: 0.8rem;
+            color: #b8c8d8;
+            background: rgba(6, 10, 20, 0.75);
+            border-bottom: 1px solid rgba(0, 229, 255, 0.2);
+            z-index: 40;
             pointer-events: none;
         }
         #playerList {
@@ -102,18 +299,21 @@
     <!-- Three.js r128 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <!-- Networking & Minimap -->
+    <!-- Networking, Minimap, Guard Renderer & Game Feel -->
     <script src="/client/net.js"></script>
     <script src="/client/minimap.js"></script>
+    <script src="/client/guard-renderer.js"></script>
+    <script src="/client/game-feel.js"></script>
 </head>
 <body>
 
+<div id="missionBriefBar"></div>
 <div id="ui">
     <h2>Space Heist Protocol</h2>
-    <p>Orbit Camera: <span class="highlight">Left Click + Drag</span></p>
-    <p>Push Off: <span class="highlight">W A S D</span> | Up/Down: <span class="highlight">Space / Shift</span></p>
-    <p>Grab Loot: <span class="highlight">E</span> | Interact Door: <span class="highlight">F</span></p>
-    <p>Drop Loot: <span class="highlight">Q</span></p>
+    <p>Camera: <span class="highlight">Drag</span> orbit · <span class="highlight">Scroll</span> zoom</p>
+    <p>Thrust (near surface): <span class="highlight">W A S D</span> · <span class="highlight">Space / Shift</span> up/down</p>
+    <p>Loot <span class="highlight">E</span> · Door <span class="highlight">F</span> · Drop <span class="highlight">Q</span></p>
+    <p><span class="highlight">H</span> full controls · <span class="highlight">R</span> reset if stuck</p>
     <div id="statusText" style="color: #ff4444;">Status: Floating in Void</div>
     <div id="netStatus">NET: Connecting...</div>
 </div>
@@ -123,7 +323,42 @@
     <div id="playerEntries"></div>
 </div>
 
-<div id="crosshair"></div>
+<div id="crosshair"><span class="dot"></span></div>
+<div id="interactionHint"></div>
+<div id="objectiveHud"><div class="marker" id="objectiveMarker"></div></div>
+<div id="missionToast"></div>
+<div id="lootHud"></div>
+<div id="phaseBadge">EXTRACTED</div>
+<div id="caughtOverlay">
+    <div class="caughtPanel">
+        <h2>BUSTED</h2>
+        <p id="caughtMessage">Security tagged you. Cargo dropped on-site.</p>
+        <p style="opacity:0.85;font-size:0.9rem;">Press <kbd style="background:#331122;padding:2px 8px;border-radius:4px;">R</kbd> or <strong>Reset</strong> to redeploy.</p>
+    </div>
+</div>
+<div id="tutorialOverlay">
+    <div class="tutPanel">
+        <h2 id="tutTitle">Welcome</h2>
+        <p id="tutBody"></p>
+        <div class="tutNav">
+            <button type="button" id="tutSkip">Skip all</button>
+            <button type="button" class="primary" id="tutNext">Next</button>
+        </div>
+    </div>
+</div>
+<button type="button" id="btnReset" title="Return to spawn (drops held loot)">Reset position (R)</button>
+<div id="helpOverlay">
+    <div class="panel">
+        <h2>Controls &amp; goals</h2>
+        <p><strong>Move:</strong> You only get a thrust impulse when a wall is within reach (green status). Drift is damped; stray too far and the station tug-field gently pulls you back.</p>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> push along camera view · <kbd>Space</kbd> / <kbd>Shift</kbd> vertical</p>
+        <p><kbd>E</kbd> grab loot pod · <kbd>F</kbd> toggle nearest door · <kbd>Q</kbd> drop loot</p>
+        <p><strong>Win:</strong> Hold cargo worth at least the station minimum (see top bar), enter the <strong>teal extraction ring</strong> in this bay.</p>
+        <p><strong>Lose:</strong> If a guard <em>chases</em> you, closes within tagging range, and still has line of sight, you are <strong>busted</strong> (cargo drops; use R to retry).</p>
+        <p>Loot tiers: standard (gold) · secured (orange) · vault (magenta) — higher value deeper in the station.</p>
+        <p><kbd>H</kbd> click dim area to close · <kbd>R</kbd> reset to spawn</p>
+    </div>
+</div>
 
 <script>
     // =======================================================================
@@ -143,12 +378,51 @@
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.maxDistance = 15;
-    controls.minDistance = 2;
+    controls.dampingFactor = 0.085;
+    controls.rotateSpeed = 0.65;
+    controls.zoomSpeed = 0.85;
+    controls.maxDistance = 18;
+    controls.minDistance = 2.5;
 
     const walls = [];
     const gravityZones = [];
+
+    /** Mirrors server movement tuning (overwritten from welcome.tuning) */
+    const gameTuning = {
+        pushForce: 6.5,
+        pushCooldownMs: 320,
+        maxSpeed: 22,
+        zeroGDampingPer60: 0.986,
+        gravDampingPer60: 0.975,
+    };
+    let stationBoundsData = { min: { x: -92, y: -18, z: -22 }, max: { x: 22, y: 18, z: 102 } };
+    let extractZoneData = { center: { x: 0, y: -6, z: 12 }, radius: 7 };
+    let extractZoneGroup = null;
+
+    function applySoftStationBoundary(position, velocity, dt, bounds) {
+        if (!bounds || !bounds.min || !bounds.max) return;
+        const { min, max } = bounds;
+        const pull = new THREE.Vector3(0, 0, 0);
+        if (position.x < min.x) pull.x = min.x - position.x;
+        else if (position.x > max.x) pull.x = max.x - position.x;
+        if (position.y < min.y) pull.y = min.y - position.y;
+        else if (position.y > max.y) pull.y = max.y - position.y;
+        if (position.z < min.z) pull.z = min.z - position.z;
+        else if (position.z > max.z) pull.z = max.z - position.z;
+        const pen = pull.length();
+        if (pen < 1e-5) return;
+        pull.normalize();
+        const accel = Math.min(32, 2.5 + pen * 0.65);
+        velocity.addScaledVector(pull, accel * dt);
+    }
+
+    function isOutsideStationBounds(position, bounds) {
+        if (!bounds || !bounds.min || !bounds.max) return false;
+        const { min, max } = bounds;
+        return position.x < min.x || position.x > max.x ||
+            position.y < min.y || position.y > max.y ||
+            position.z < min.z || position.z > max.z;
+    }
 
     // =======================================================================
     // TEXTURES & MATERIALS
@@ -252,7 +526,7 @@
         applyInput(input, dt) {
             const pushInput = new THREE.Vector3(input.dx || 0, input.dy || 0, input.dz || 0);
             if (pushInput.lengthSq() > 0.01) {
-                if (performance.now() - this.lastPushTime >= 400 || input._forceReplay) {
+                if (performance.now() - this.lastPushTime >= gameTuning.pushCooldownMs || input._forceReplay) {
                     const pushReach = this.collider.radius + 2.5;
                     let minDist = Infinity;
                     for (const w of walls) {
@@ -272,8 +546,11 @@
                         worldPush.addScaledVector(fwd, -pushInput.z);
                         worldPush.normalize();
 
-                        this.velocity.addScaledVector(worldPush, 12);
+                        this.velocity.addScaledVector(worldPush, gameTuning.pushForce);
                         this.lastPushTime = performance.now();
+
+                        // GameFeel hook: thruster particles + sound
+                        if (this._onPush) this._onPush(this.position, worldPush);
                     }
                 }
             }
@@ -286,11 +563,24 @@
                     appliedGravity.copy(zone.gravity); break;
                 }
             }
-            if (appliedGravity.lengthSq() > 0) {
+
+            // Track gravity zone transitions
+            const inGravZone = appliedGravity.lengthSq() > 0;
+            if (inGravZone !== this._wasInGravZone) {
+                this._wasInGravZone = inGravZone;
+                if (this._onGravityChange) this._onGravityChange(appliedGravity);
+            }
+
+            if (inGravZone) {
                 this.velocity.addScaledVector(appliedGravity, dt);
-                this.velocity.multiplyScalar(Math.pow(0.98, dt * 60));
+                this.velocity.multiplyScalar(Math.pow(gameTuning.gravDampingPer60, dt * 60));
             } else {
-                this.velocity.multiplyScalar(Math.pow(0.995, dt * 60));
+                this.velocity.multiplyScalar(Math.pow(gameTuning.zeroGDampingPer60, dt * 60));
+            }
+            applySoftStationBoundary(this.position, this.velocity, dt, stationBoundsData);
+            const spd = this.velocity.length();
+            if (spd > gameTuning.maxSpeed) {
+                this.velocity.multiplyScalar(gameTuning.maxSpeed / spd);
             }
             this.position.addScaledVector(this.velocity, dt);
             this.collider.center.copy(this.position);
@@ -338,7 +628,11 @@
                         this.collider.center.copy(this.position);
                         this.mesh.position.copy(this.position);
                         const vn = this.velocity.dot(normal);
-                        if (vn < 0) this.velocity.addScaledVector(normal, -(1 + 0.4) * vn);
+                        if (vn < 0) {
+                            // GameFeel hook: metallic clang on wall collision
+                            if (this._onWallHit) this._onWallHit(Math.abs(vn));
+                            this.velocity.addScaledVector(normal, -(1 + 0.4) * vn);
+                        }
                     }
                 }
                 if (!hit) break;
@@ -395,7 +689,15 @@
     // =======================================================================
     // SCENE CONSTRUCTION
     // =======================================================================
-    scene.add(new THREE.HemisphereLight(0x223344, 0x050511, 1.5));
+    scene.add(new THREE.HemisphereLight(0x334455, 0x080a12, 1.85));
+    const fillKey = new THREE.DirectionalLight(0xdde8ff, 0.45);
+    fillKey.position.set(20, 40, 30);
+    scene.add(fillKey);
+    [[0, 4, 0], [0, 2, 37], [0, 0, 73], [-37, 2, 73], [-74, 4, 73]].forEach(([x, y, z]) => {
+        const pl = new THREE.PointLight(0xaaccff, 0.35, 45, 2);
+        pl.position.set(x, y, z);
+        scene.add(pl);
+    });
 
     buildRoomHollow(0,0,0,30,20,30,['front']);
     addWall(-10,0,16,10,20,2); addWall(10,0,16,10,20,2);
@@ -445,32 +747,74 @@
     const lootPodMeshes = {};  // id → THREE.Mesh
     const doorMeshes = {};     // id → THREE.Mesh
 
-    function createLootPodMesh(id, pos) {
+    function lootTierMaterials(tier) {
+        if (tier === 'vault') {
+            return {
+                body: { color: 0xcc66ff, emissive: 0x660044, emissiveIntensity: 0.65 },
+                ring: 0xff88ee,
+            };
+        }
+        if (tier === 'secured') {
+            return {
+                body: { color: 0xffaa33, emissive: 0x663300, emissiveIntensity: 0.55 },
+                ring: 0xffcc66,
+            };
+        }
+        return {
+            body: { color: 0xffaa00, emissive: 0xff6600, emissiveIntensity: 0.5 },
+            ring: 0xffcc00,
+        };
+    }
+
+    function createLootPodMesh(pod) {
+        const pos = pod.pos;
+        const tier = pod.tier || 'standard';
+        const m = lootTierMaterials(tier);
         const group = new THREE.Group();
         const body = new THREE.Mesh(
             new THREE.OctahedronGeometry(1, 0),
-            new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xff6600, emissiveIntensity: 0.5, metalness: 0.8, roughness: 0.3 })
+            new THREE.MeshStandardMaterial({
+                color: m.body.color,
+                emissive: m.body.emissive,
+                emissiveIntensity: m.body.emissiveIntensity,
+                metalness: 0.82,
+                roughness: 0.28,
+            })
         );
         group.add(body);
-        // Glow ring
         const ring = new THREE.Mesh(
             new THREE.TorusGeometry(1.3, 0.08, 8, 32),
-            new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.4 })
+            new THREE.MeshBasicMaterial({ color: m.ring, transparent: true, opacity: 0.45 })
         );
         ring.rotation.x = Math.PI / 2;
         group.add(ring);
         group.position.set(pos.x, pos.y, pos.z);
+        group.userData.tier = tier;
+        group.userData.displayName = pod.displayName || '';
+        group.userData.value = pod.value || 0;
         scene.add(group);
-        lootPodMeshes[id] = group;
+        lootPodMeshes[pod.id] = group;
         return group;
     }
 
     function createDoorMesh(id, pos) {
         const mesh = new THREE.Mesh(
             new THREE.BoxGeometry(10, 10, 0.5),
-            new THREE.MeshStandardMaterial({ color: 0x556677, emissive: 0x112233, metalness: 0.9, roughness: 0.3, transparent: true, opacity: 0.7 })
+            new THREE.MeshStandardMaterial({
+                color: 0x6a8aaa,
+                emissive: 0x224466,
+                emissiveIntensity: 0.6,
+                metalness: 0.85,
+                roughness: 0.28,
+                transparent: true,
+                opacity: 0.82
+            })
         );
         mesh.position.set(pos.x, pos.y, pos.z);
+        const rim = new THREE.PointLight(0x66aaff, 0.5, 14);
+        rim.position.copy(mesh.position);
+        scene.add(rim);
+        mesh.userData.doorLight = rim;
         scene.add(mesh);
         doorMeshes[id] = mesh;
         return mesh;
@@ -505,15 +849,127 @@
     controls.update();
 
     // =======================================================================
+    // GUARD RENDERER
+    // =======================================================================
+    const guardRenderer = new GuardRenderer(scene);
+
+    // =======================================================================
+    // GAME FEEL (particles, audio, camera effects)
+    // =======================================================================
+    const gameFeel = new GameFeel(scene, camera, renderer);
+
+    // Wire up Player callbacks to GameFeel
+    localPlayer._onPush = (pos, dir) => gameFeel.onPush(pos, dir);
+    localPlayer._onWallHit = (speed) => gameFeel.onWallHit(speed);
+    localPlayer._onGravityChange = (grav) => gameFeel.onGravityTransition(grav);
+    localPlayer._wasInGravZone = false;
+
+    const smoothCameraTarget = localPlayer.position.clone();
+
+    // =======================================================================
     // INPUT
     // =======================================================================
     const keys = {};
-    window.addEventListener('keydown', e => keys[e.code] = true);
-    window.addEventListener('keyup',   e => keys[e.code] = false);
 
     const statusText = document.getElementById('statusText');
     const netStatusEl = document.getElementById('netStatus');
     const playerEntriesEl = document.getElementById('playerEntries');
+    const interactionHintEl = document.getElementById('interactionHint');
+    const missionBriefBarEl = document.getElementById('missionBriefBar');
+    const helpOverlayEl = document.getElementById('helpOverlay');
+    const missionToastEl = document.getElementById('missionToast');
+    const objectiveMarkerEl = document.getElementById('objectiveMarker');
+    const btnResetEl = document.getElementById('btnReset');
+    const lootHudEl = document.getElementById('lootHud');
+    const caughtOverlayEl = document.getElementById('caughtOverlay');
+    const caughtMessageEl = document.getElementById('caughtMessage');
+    const tutorialOverlayEl = document.getElementById('tutorialOverlay');
+    const tutTitleEl = document.getElementById('tutTitle');
+    const tutBodyEl = document.getElementById('tutBody');
+    const tutNextBtn = document.getElementById('tutNext');
+    const tutSkipBtn = document.getElementById('tutSkip');
+    const phaseBadgeEl = document.getElementById('phaseBadge');
+
+    const TUTORIAL_LS_KEY = 'gravityHeist_tutorial_done_v2';
+    let localGameStatus = 'active';
+    let minExtractCreditsClient = 40;
+    let tutorialStepsCache = [];
+    let tutorialStepIndex = 0;
+
+    function showTutorialStep(i) {
+        const step = tutorialStepsCache[i];
+        if (!step) return;
+        tutTitleEl.textContent = step.title;
+        tutBodyEl.textContent = step.body;
+        tutNextBtn.textContent = i >= tutorialStepsCache.length - 1 ? 'Let’s go' : 'Next';
+    }
+
+    function closeTutorial(saveDone) {
+        tutorialOverlayEl.classList.remove('visible');
+        if (saveDone) localStorage.setItem(TUTORIAL_LS_KEY, '1');
+    }
+
+    function tryStartTutorial(steps) {
+        if (!steps || steps.length === 0) return;
+        if (localStorage.getItem(TUTORIAL_LS_KEY)) return;
+        tutorialStepsCache = steps;
+        tutorialStepIndex = 0;
+        showTutorialStep(0);
+        tutorialOverlayEl.classList.add('visible');
+    }
+
+    tutNextBtn.addEventListener('click', () => {
+        if (tutorialStepIndex >= tutorialStepsCache.length - 1) {
+            closeTutorial(true);
+            return;
+        }
+        tutorialStepIndex++;
+        showTutorialStep(tutorialStepIndex);
+    });
+
+    tutSkipBtn.addEventListener('click', () => closeTutorial(true));
+    document.querySelector('#tutorialOverlay .tutPanel').addEventListener('click', (e) => e.stopPropagation());
+
+    function syncPhaseUi() {
+        phaseBadgeEl.classList.toggle('show', localGameStatus === 'extracted');
+        caughtOverlayEl.classList.toggle('visible', localGameStatus === 'caught');
+    }
+
+    function buildExtractZoneVisual(center, radius) {
+        if (extractZoneGroup) {
+            if (extractZoneGroup.userData.fillLight) {
+                scene.remove(extractZoneGroup.userData.fillLight);
+            }
+            scene.remove(extractZoneGroup);
+            extractZoneGroup.traverse((c) => {
+                if (c.geometry) c.geometry.dispose();
+                if (c.material) c.material.dispose();
+            });
+        }
+        extractZoneGroup = new THREE.Group();
+        const torus = new THREE.Mesh(
+            new THREE.TorusGeometry(radius, 0.12, 10, 56),
+            new THREE.MeshBasicMaterial({ color: 0x00ddbb, transparent: true, opacity: 0.55 })
+        );
+        torus.rotation.x = Math.PI / 2;
+        extractZoneGroup.add(torus);
+        const disc = new THREE.Mesh(
+            new THREE.CircleGeometry(radius * 0.92, 48),
+            new THREE.MeshBasicMaterial({ color: 0x00aa88, transparent: true, opacity: 0.12, side: THREE.DoubleSide })
+        );
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.y = 0.05;
+        extractZoneGroup.add(disc);
+        extractZoneGroup.position.set(center.x, center.y, center.z);
+        scene.add(extractZoneGroup);
+        const exLight = new THREE.PointLight(0x55eedd, 1.1, 22, 1.8);
+        exLight.position.set(center.x, center.y + 2.2, center.z);
+        exLight.name = 'extractZoneLight';
+        scene.add(exLight);
+        extractZoneGroup.userData.fillLight = exLight;
+    }
+
+    let lastResetTime = 0;
 
     // =======================================================================
     // NETWORKING SETUP
@@ -525,6 +981,29 @@
     const wsUrl = `${wsProtocol}://${wsHost}`;
     console.log('[GAME] Connecting to WebSocket:', wsUrl);
     const net = new GravityNet(wsUrl);
+
+    function requestReset() {
+        const now = performance.now();
+        if (now - lastResetTime < 1500) return;
+        lastResetTime = now;
+        net.clearInputHistory();
+        localGameStatus = 'active';
+        syncPhaseUi();
+        net.sendResetStuck();
+    }
+
+    btnResetEl.addEventListener('click', requestReset);
+
+    window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'KeyH') {
+            helpOverlayEl.classList.toggle('visible');
+        }
+        if (e.code === 'KeyR') {
+            requestReset();
+        }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
     net.onConnected(() => {
         netStatusEl.innerText = 'NET: Connected';
@@ -538,15 +1017,37 @@
 
     net.onWelcome((msg) => {
         console.log('[GAME] Welcome! Player ID =', msg.id);
+        if (msg.tuning) {
+            Object.assign(gameTuning, msg.tuning);
+        }
+        if (msg.stationBounds) {
+            stationBoundsData = msg.stationBounds;
+        }
+        if (msg.extractZone) {
+            extractZoneData = msg.extractZone;
+            buildExtractZoneVisual(msg.extractZone.center, msg.extractZone.radius);
+        }
+        if (msg.missionBrief) {
+            missionBriefBarEl.textContent = msg.missionBrief;
+        }
+        if (msg.gameLoop && typeof msg.gameLoop.minExtractCredits === 'number') {
+            minExtractCreditsClient = msg.gameLoop.minExtractCredits;
+        } else if (typeof msg.minExtractCredits === 'number') {
+            minExtractCreditsClient = msg.minExtractCredits;
+        }
+        tryStartTutorial(msg.tutorialSteps);
+        localGameStatus = 'active';
+        syncPhaseUi();
         // Reposition local player to server-assigned spawn
         localPlayer.position.set(msg.spawn.x, msg.spawn.y, msg.spawn.z);
         localPlayer.velocity.set(0, 0, 0);
         localPlayer.collider.center.copy(localPlayer.position);
         localPlayer.mesh.position.copy(localPlayer.position);
+        smoothCameraTarget.copy(localPlayer.position);
 
         // Create loot pod meshes
         for (const pod of msg.lootPods) {
-            createLootPodMesh(pod.id, pod.pos);
+            createLootPodMesh(pod);
         }
         // Create door meshes
         for (const door of msg.doors) {
@@ -559,6 +1060,11 @@
             }
         }
         updatePlayerList();
+
+        // Create initial guard meshes
+        if (msg.guards) {
+            guardRenderer.updateFromSnapshot(msg.guards);
+        }
     });
 
     net.onPlayerJoin((msg) => {
@@ -573,11 +1079,33 @@
 
     net.onGrabResult((msg) => {
         console.log(`[GAME] Player ${msg.playerId} grabbed ${msg.podId}`);
+        const podMesh = lootPodMeshes[msg.podId];
+        const label = msg.value != null ? `+${msg.value} cr` : '+loot';
+        if (podMesh) {
+            gameFeel.onLootGrab(podMesh, podMesh.position.clone(), label);
+        }
+    });
+
+    net.onPlayerCaught((msg) => {
+        if (msg.playerId === net.localId) {
+            net.clearInputHistory();
+            localPlayer.velocity.set(0, 0, 0);
+            localGameStatus = 'caught';
+            if (msg.message) caughtMessageEl.textContent = msg.message;
+            syncPhaseUi();
+        }
     });
 
     net.onSnapshot((snapshot) => {
         // --- Reconcile local player ---
         const myState = snapshot.players.find(p => p.id === snapshot.yourId);
+        if (myState && myState.gameStatus) {
+            localGameStatus = myState.gameStatus;
+            syncPhaseUi();
+        }
+        if (snapshot.gameLoop && typeof snapshot.gameLoop.minExtractCredits === 'number') {
+            minExtractCreditsClient = snapshot.gameLoop.minExtractCredits;
+        }
         if (myState) {
             net.reconcile(myState, localPlayer, (input) => {
                 input._forceReplay = true;
@@ -630,7 +1158,37 @@
             }
         }
 
+        // --- Sync guards ---
+        if (snapshot.guards) {
+            guardRenderer.updateFromSnapshot(snapshot.guards);
+
+            // Check if any guard is in CHASE state → trigger alarm
+            const anyChasing = snapshot.guards.some(g => g.state === 'CHASE');
+            gameFeel.setAlarmState(anyChasing);
+        }
+
         updatePlayerList();
+    });
+
+    net.onMissionComplete((msg) => {
+        if (msg.playerId === net.localId) {
+            localGameStatus = 'extracted';
+            net.clearInputHistory();
+            syncPhaseUi();
+        }
+        let text = msg.message || 'Heist complete!';
+        if (msg.playerId === net.localId && msg.credits != null) {
+            text = `${msg.message || 'Extraction confirmed.'} (${msg.credits} credits)`;
+        } else if (msg.playerId !== net.localId) {
+            text = `Crew member ${msg.playerId} extracted${msg.credits != null ? ` (${msg.credits} cr)` : ''}.`;
+        }
+        missionToastEl.textContent = text;
+        missionToastEl.classList.add('show');
+        setTimeout(() => missionToastEl.classList.remove('show'), 5200);
+    });
+
+    helpOverlayEl.addEventListener('click', (e) => {
+        if (e.target === helpOverlayEl) helpOverlayEl.classList.remove('visible');
     });
 
     function updatePlayerList() {
@@ -647,6 +1205,53 @@
     // MINIMAP
     // =======================================================================
     const minimap = new Minimap({ size: 220, scale: 1.8 });
+
+    function getObjectiveWorldPoint() {
+        if (localGameStatus !== 'active') return null;
+        const objs = net.getLatestObjects();
+        if (!net.localId) return null;
+        const held = objs.find(o => o.type === 'lootPod' && o.holder === net.localId);
+        if (held) {
+            const c = extractZoneData.center;
+            return new THREE.Vector3(c.x, c.y + 1.5, c.z);
+        }
+        let best = null;
+        let bestD = Infinity;
+        for (const o of objs) {
+            if (o.type !== 'lootPod' || o.state !== 'idle') continue;
+            const p = new THREE.Vector3(o.pos.x, o.pos.y, o.pos.z);
+            const d = localPlayer.position.distanceToSquared(p);
+            if (d < bestD) {
+                bestD = d;
+                best = p.clone().add(new THREE.Vector3(0, 1.2, 0));
+            }
+        }
+        return best;
+    }
+
+    function updateObjectiveMarkerHud() {
+        const target = getObjectiveWorldPoint();
+        if (!target) {
+            objectiveMarkerEl.style.display = 'none';
+            return;
+        }
+        const v = target.clone().project(camera);
+        objectiveMarkerEl.style.display = 'block';
+        if (v.z > 1) {
+            objectiveMarkerEl.style.left = `${window.innerWidth * 0.5}px`;
+            objectiveMarkerEl.style.top = `${window.innerHeight * 0.88}px`;
+            objectiveMarkerEl.style.opacity = '0.55';
+            return;
+        }
+        const margin = 48;
+        let x = (v.x * 0.5 + 0.5) * window.innerWidth;
+        let y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+        x = Math.max(margin, Math.min(window.innerWidth - margin, x));
+        y = Math.max(margin, Math.min(window.innerHeight - margin, y));
+        objectiveMarkerEl.style.left = `${x}px`;
+        objectiveMarkerEl.style.top = `${y}px`;
+        objectiveMarkerEl.style.opacity = '1';
+    }
 
     // =======================================================================
     // GAME LOOP
@@ -668,11 +1273,14 @@
             accumulator -= FIXED_DT;
         }
 
-        // Camera follow
-        controls.target.copy(localPlayer.position);
+        smoothCameraTarget.lerp(localPlayer.position, 1 - Math.exp(-frameTime * 7.5));
+        controls.target.copy(smoothCameraTarget);
         controls.update();
 
-        // Update minimap
+        guardRenderer.animate(frameTime);
+
+        gameFeel.update(frameTime, localPlayer.position, localPlayer.velocity);
+
         const remoteForMinimap = [];
         const latestObjects = net.getLatestObjects();
         for (const id in remotePlayers) {
@@ -680,12 +1288,46 @@
         }
         const lootForMinimap = latestObjects.filter(o => o.type === 'lootPod');
         const doorsForMinimap = latestObjects.filter(o => o.type === 'door');
-        minimap.update(localPlayer, remoteForMinimap, lootForMinimap, doorsForMinimap);
+        const guardsForMinimap = guardRenderer.getMinimapData();
+        const objPt = getObjectiveWorldPoint();
+        const mmHints = {
+            extract: {
+                x: extractZoneData.center.x,
+                z: extractZoneData.center.z,
+                radius: extractZoneData.radius,
+            },
+            objective: objPt ? { x: objPt.x, z: objPt.z } : null,
+        };
+        minimap.update(localPlayer, remoteForMinimap, lootForMinimap, doorsForMinimap, guardsForMinimap, mmHints);
+
+        updateObjectiveMarkerHud();
 
         renderer.render(scene, camera);
     }
 
     function physicsUpdate(dt) {
+        if (localGameStatus === 'caught') {
+            localPlayer.velocity.set(0, 0, 0);
+            interactionHintEl.textContent = 'Busted — press R or Reset to redeploy';
+            interactionHintEl.style.opacity = '1';
+            lootHudEl.classList.remove('visible');
+            lootHudEl.textContent = '';
+            return;
+        }
+
+        const objsEarly = net.getLatestObjects();
+        const myHeld = objsEarly.find(o => o.type === 'lootPod' && o.holder === net.localId);
+        if (myHeld && localGameStatus === 'active') {
+            const v = myHeld.value != null ? myHeld.value : 0;
+            const name = myHeld.displayName || 'Cargo';
+            const ok = v >= minExtractCreditsClient;
+            lootHudEl.textContent = `${name} · ${v} cr${ok ? ' · ready to extract' : ' · need ≥' + minExtractCreditsClient + ' cr'}`;
+            lootHudEl.classList.add('visible');
+        } else {
+            lootHudEl.classList.remove('visible');
+            lootHudEl.textContent = '';
+        }
+
         // --- Nearest wall distance ---
         let minDistanceToWall = Infinity;
         for (const w of walls) {
@@ -696,13 +1338,46 @@
 
         // --- HUD ---
         const pushReach = localPlayer.collider.radius + 2.5;
-        if (minDistanceToWall <= pushReach) {
-            statusText.innerText = "Surface detected. Push engines ready.";
+        if (isOutsideStationBounds(localPlayer.position, stationBoundsData)) {
+            statusText.innerText = "Boundary field — gentle pull back toward the station.";
+            statusText.style.color = "#ffcc66";
+        } else if (minDistanceToWall <= pushReach) {
+            statusText.innerText = "Surface in range — thrust ready (WASD / Space / Shift).";
             statusText.style.color = "#00ffaa";
         } else {
-            statusText.innerText = "Floating in Void. Too far to push.";
-            statusText.style.color = "#ff4444";
+            statusText.innerText = "Open space — drift is damped; aim for a wall or follow the marker.";
+            statusText.style.color = "#99aacc";
         }
+
+        const GRAB_R = 4;
+        const objsHud = net.getLatestObjects();
+        const hintParts = [];
+        let nearLoot = false;
+        for (const o of objsHud) {
+            if (o.type !== 'lootPod' || o.state !== 'idle') continue;
+            const p = new THREE.Vector3(o.pos.x, o.pos.y, o.pos.z);
+            if (localPlayer.position.distanceTo(p) < GRAB_R) {
+                nearLoot = true;
+                break;
+            }
+        }
+        if (nearLoot) hintParts.push('[E] Grab loot pod');
+        let nearDoor = null;
+        let nearDoorD = 6;
+        for (const o of objsHud) {
+            if (o.type !== 'door') continue;
+            const p = new THREE.Vector3(o.pos.x, o.pos.y, o.pos.z);
+            const d = localPlayer.position.distanceTo(p);
+            if (d < nearDoorD) {
+                nearDoorD = d;
+                nearDoor = o;
+            }
+        }
+        if (nearDoor) {
+            hintParts.push(`[F] ${nearDoor.state === 'open' ? 'Close' : 'Open'} door`);
+        }
+        interactionHintEl.textContent = hintParts.join('   ·   ');
+        interactionHintEl.style.opacity = hintParts.length ? '1' : '0';
 
         // --- Gather input ---
         let dx = 0, dy = 0, dz = 0;

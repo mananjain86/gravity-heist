@@ -80,8 +80,10 @@ class Minimap {
      * @param {Array}  remotePlayers – [{ id, pos: {x,z} }]
      * @param {Array}  lootPods      – [{ id, pos: {x,z}, state, holder }]
      * @param {Array}  doors         – [{ id, pos: {x,z}, state }]
+     * @param {Array}  guards        – [{ id, pos: {x,z}, state }]
+     * @param {object} hints         – optional { objective?: {x,z}, extract?: {x,z,radius} }
      */
-    update(localPlayer, remotePlayers = [], lootPods = [], doors = []) {
+    update(localPlayer, remotePlayers = [], lootPods = [], doors = [], guards = [], hints = {}) {
         const ctx  = this.ctx;
         const size = this.size;
         const half = size / 2;
@@ -164,11 +166,55 @@ class Minimap {
             ctx.fillRect(sx - 3, sy - 1.5, 6, 3);
         }
 
+        // ---- Extraction zone ring ----
+        const ex = hints.extract;
+        if (ex && typeof ex.x === 'number') {
+            const steps = 24;
+            const r = (ex.radius || 7) / this.scale;
+            ctx.strokeStyle = 'rgba(0, 255, 200, 0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+                const ang = (i / steps) * Math.PI * 2;
+                const wx = ex.x + Math.cos(ang) * (ex.radius || 7);
+                const wz = ex.z + Math.sin(ang) * (ex.radius || 7);
+                const { sx, sy } = toScreen(wx, wz);
+                if (i === 0) ctx.moveTo(sx, sy);
+                else ctx.lineTo(sx, sy);
+            }
+            ctx.closePath();
+            ctx.stroke();
+        }
+
+        // ---- Objective waypoint ----
+        const ob = hints.objective;
+        if (ob && typeof ob.x === 'number') {
+            const { sx, sy } = toScreen(ob.x, ob.z);
+            ctx.strokeStyle = '#ffee88';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 7);
+            ctx.lineTo(sx + 6, sy);
+            ctx.lineTo(sx, sy + 7);
+            ctx.lineTo(sx - 6, sy);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255, 238, 136, 0.35)';
+            ctx.fill();
+        }
+
         // ---- Loot Pods ----
+        const tierFill = (tier) => {
+            if (tier === 'vault') return '#ee66ff';
+            if (tier === 'secured') return '#ff9933';
+            return this.colors.lootPod;
+        };
         for (const pod of lootPods) {
             const { sx, sy } = toScreen(pod.pos.x, pod.pos.z);
             const isHeld = pod.state === 'held';
-            ctx.fillStyle = isHeld ? this.colors.lootHeld : this.colors.lootPod;
+            const baseCol = isHeld ? this.colors.lootHeld : tierFill(pod.tier);
+
+            ctx.fillStyle = baseCol;
 
             // Diamond shape
             ctx.beginPath();
@@ -181,7 +227,7 @@ class Minimap {
 
             // Glow
             if (!isHeld) {
-                ctx.shadowColor = this.colors.lootPod;
+                ctx.shadowColor = baseCol;
                 ctx.shadowBlur = 6;
                 ctx.fill();
                 ctx.shadowBlur = 0;
@@ -203,6 +249,45 @@ class Minimap {
             ctx.textAlign = 'center';
             ctx.fillText('P' + rp.id, sx, sy - 7);
         });
+
+        // ---- Guards (triangles) ----
+        for (const guard of guards) {
+            const { sx, sy } = toScreen(guard.pos.x, guard.pos.z);
+
+            // State-dependent colour
+            let gColor;
+            switch (guard.state) {
+                case 'CHASE':  gColor = '#ff2200'; break;
+                case 'SEARCH': gColor = '#ffaa00'; break;
+                default:       gColor = '#44cc44'; break; // PATROL = green
+            }
+
+            // Triangle pointing forward
+            ctx.fillStyle = gColor;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 5);
+            ctx.lineTo(sx + 4, sy + 3);
+            ctx.lineTo(sx - 4, sy + 3);
+            ctx.closePath();
+            ctx.fill();
+
+            // Pulsing ring if chasing
+            if (guard.state === 'CHASE') {
+                ctx.strokeStyle = '#ff2200';
+                ctx.lineWidth = 1;
+                ctx.globalAlpha = 0.3 + Math.sin(performance.now() * 0.006) * 0.2;
+                ctx.beginPath();
+                ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+            }
+
+            // Label
+            ctx.fillStyle = gColor;
+            ctx.font = '7px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('G', sx, sy - 8);
+        }
 
         // ---- Local Player (always center) ----
         // Direction arrow based on velocity

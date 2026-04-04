@@ -16,6 +16,7 @@ const http = require('http');
 const fs   = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+const { createGuard, updateGuard, GuardState, hasLineOfSight } = require('./guard-ai');
 
 // ============================= CONSTANTS ====================================
 
@@ -24,12 +25,45 @@ const TICK_RATE       = 20;                  // server physics ticks per second
 const TICK_INTERVAL   = 1000 / TICK_RATE;    // ms per tick
 const SERVER_DT       = 1 / TICK_RATE;       // seconds per tick
 const MAX_PLAYERS     = 4;
-const PUSH_FORCE      = 12;
-const PUSH_COOLDOWN   = 400;                 // ms
+const PUSH_FORCE      = 6.5;               // impulse per push (tuned for controlled EVA)
+const PUSH_COOLDOWN   = 320;               // ms
 const COLLIDER_RADIUS = 1.0;
 const PUSH_REACH      = COLLIDER_RADIUS + 2.5;
 const RESTITUTION     = 0.4;
+/** Zero-G velocity damping per “frame” at 60 Hz equivalent: higher = less drift */
+const ZERO_G_DAMP_PER_60 = 0.986;
+const GRAV_ZONE_DAMP_PER_60 = 0.975;
+const MAX_PLAYER_SPEED = 22;               // units/s cap (prevents runaway speed)
+const BOUNDARY_RETURN_STRENGTH = 14;       // soft return acceleration scale outside station AABB
+const EXTRACT_RADIUS = 7;                // extraction trigger radius (center set after Vec3)
 const GRAB_RANGE      = 4.0;                 // units – how close to grab a loot pod
+/** Minimum cargo value (credits) required to call extraction valid */
+const MIN_EXTRACT_CREDITS = 40;
+/** Guard must be this close (u) and have LOS while chasing to bust the player */
+const GUARD_CATCH_RANGE = 3.6;
+
+const TUTORIAL_STEPS = [
+    {
+        title: '1 · EVA thrust',
+        body: 'You drift in zero-G. When a surface is in range (green HUD), press WASD and Space/Shift to push off in camera directions. Movement is damped so you stay in control.',
+    },
+    {
+        title: '2 · Steal cargo',
+        body: 'Gold crystals are loot pods. Each has a credit value (bigger scores are deeper in the station). Get close and press E to grab. Q drops cargo if you need to move fast.',
+    },
+    {
+        title: '3 · Doors & route',
+        body: 'Press F near a bulkhead to open or close it. Use the minimap: cyan ring = extraction bay, gold marker = your next goal.',
+    },
+    {
+        title: '4 · Guards',
+        body: 'Guards patrol (green on radar) and chase if they see you (red). Break line of sight and distance to lose them. If one catches you in a chase while you are in sight — you are busted.',
+    },
+    {
+        title: '5 · Extract',
+        body: 'Bring at least one pod worth enough credits into the glowing teal extraction zone in this bay to finish the heist. R resets you to spawn if stuck (drops cargo). Good luck, operative.',
+    },
+];
 const HISTORY_DURATION = 200;                // ms of position history for lag comp
 const HISTORY_MAX_FRAMES = Math.ceil(HISTORY_DURATION / TICK_INTERVAL) + 2;
 
@@ -61,6 +95,14 @@ class Vec3 {
     toJSON()            { return { x: this.x, y: this.y, z: this.z }; }
     static from(o)      { return new Vec3(o.x||0, o.y||0, o.z||0); }
 }
+
+/** Playable volume — soft return force when outside this AABB */
+const STATION_BOUNDS = {
+    min: new Vec3(-92, -18, -22),
+    max: new Vec3(22, 18, 102),
+};
+/** Extraction bay (spawn room, toward the open dock) — hold loot and enter to finish */
+const EXTRACT_CENTER = new Vec3(0, -6, 12);
 
 // ============================= AABB =========================================
 
@@ -164,13 +206,13 @@ addCrate(-78, -12, 80);
 
 // ============================= GAME OBJECTS ==================================
 
-// Loot pods scattered around the station
+// Loot pods: value = score / extract requirement; tier drives client color & minimap
 const lootPods = [
-    { id: 'loot_1', pos: new Vec3(5,  0,  5),   state: 'idle', holder: null },
-    { id: 'loot_2', pos: new Vec3(-5, 3,  10),  state: 'idle', holder: null },
-    { id: 'loot_3', pos: new Vec3(0,  0,  73),  state: 'idle', holder: null },
-    { id: 'loot_4', pos: new Vec3(-74, -10, 73),state: 'idle', holder: null },
-    { id: 'loot_5', pos: new Vec3(0,  2,  40),  state: 'idle', holder: null },
+    { id: 'loot_1', pos: new Vec3(5,  0,  5),   state: 'idle', holder: null, value: 45,  tier: 'standard', displayName: 'Coolant cells' },
+    { id: 'loot_2', pos: new Vec3(-5, 3,  10),  state: 'idle', holder: null, value: 55,  tier: 'standard', displayName: 'Encrypted tablet' },
+    { id: 'loot_3', pos: new Vec3(0,  0,  73),  state: 'idle', holder: null, value: 70,  tier: 'secured',  displayName: 'Nav-core memory' },
+    { id: 'loot_4', pos: new Vec3(-74, -10, 73),state: 'idle', holder: null, value: 120, tier: 'vault',    displayName: 'Gravity-lab prototype' },
+    { id: 'loot_5', pos: new Vec3(0,  2,  40),  state: 'idle', holder: null, value: 65,  tier: 'secured',  displayName: 'Comms encryption key' },
 ];
 
 // Doors in the station
@@ -180,12 +222,53 @@ const doors = [
     { id: 'door_3', pos: new Vec3(-58, 0, 73), state: 'closed', openTimer: 0 },
 ];
 
+// ============================= GUARDS ========================================
+
+// Level reference object passed to guard AI
+const level = { walls, gravityZones };
+
+// Guard patrol waypoints across the station
+const guards = [
+    // Guard 1: Patrols Spawn Room
+    createGuard('guard_1',
+        { x: 10, y: -5, z: -5 },
+        [
+            { x: 10, y: -5, z: -5 },
+            { x: -10, y: -5, z: -5 },
+            { x: -10, y:  5, z:  5 },
+            { x: 10, y:  5, z:  5 },
+        ], Vec3),
+
+    // Guard 2: Patrols Corridor 1
+    createGuard('guard_2',
+        { x: 0, y: 0, z: 20 },
+        [
+            { x: 0, y: 0, z: 20 },
+            { x: 0, y: 2, z: 35 },
+            { x: 0, y: -2, z: 50 },
+            { x: 0, y: 0, z: 35 },
+        ], Vec3),
+
+    // Guard 3: Patrols Junction Room
+    createGuard('guard_3',
+        { x: 5, y: 5, z: 65 },
+        [
+            { x: 5, y: 5, z: 65 },
+            { x: -5, y: -5, z: 80 },
+            { x: -10, y: 0, z: 73 },
+            { x: 5, y: -5, z: 65 },
+        ], Vec3),
+
+    // (Reduced guard count: deep station covered by stealth-friendly patrols above)
+];
+
 // ============================= SERVER PLAYER =================================
 
 class ServerPlayer {
     constructor(id, ws, spawnIndex) {
         this.id = id;
         this.ws = ws;
+        this.spawnIndex = spawnIndex;
         this.pos = Vec3.from(SPAWN_POINTS[spawnIndex % SPAWN_POINTS.length]);
         this.vel = new Vec3();
         this.rot = { x: 0, y: 0, z: 0, w: 1 }; // quaternion
@@ -196,6 +279,9 @@ class ServerPlayer {
 
         // Lag compensation: circular buffer of position snapshots
         this.positionHistory = [];    // { time, pos }
+
+        /** active | caught | extracted */
+        this.gameStatus = 'active';
     }
 
     /** Record a position snapshot for lag compensation */
@@ -244,6 +330,29 @@ function findMinWallDistance(pos) {
 }
 
 /**
+ * If the player leaves the station volume, apply a gentle acceleration back toward the nearest
+ * point on the playable AABB (soft boundary — no teleport).
+ */
+function applySoftBoundaryReturn(player, dt) {
+    const p = player.pos;
+    const { min, max } = STATION_BOUNDS;
+    const pull = new Vec3(0, 0, 0);
+    if (p.x < min.x) pull.x = min.x - p.x;
+    else if (p.x > max.x) pull.x = max.x - p.x;
+    if (p.y < min.y) pull.y = min.y - p.y;
+    else if (p.y > max.y) pull.y = max.y - p.y;
+    if (p.z < min.z) pull.z = min.z - p.z;
+    else if (p.z > max.z) pull.z = max.z - p.z;
+
+    const pen = pull.length();
+    if (pen < 1e-5) return;
+
+    pull.normalize();
+    const accel = Math.min(32, 2.5 + pen * 0.65) * BOUNDARY_RETURN_STRENGTH / 14;
+    player.vel.addScaled(pull, accel * dt);
+}
+
+/**
  * Apply a single input to a player.
  * `input` = { seq, dx, dy, dz, action, camFwd, camRight, camUp, timestamp }
  */
@@ -276,6 +385,11 @@ function applyInput(player, input, dt, serverTime) {
 
 /** Step physics for one player by dt seconds */
 function stepPlayerPhysics(player, dt) {
+    if (player.gameStatus === 'caught') {
+        player.vel.set(0, 0, 0);
+        return;
+    }
+
     // Gravity zones
     let grav = null;
     for (const zone of gravityZones) {
@@ -287,9 +401,16 @@ function stepPlayerPhysics(player, dt) {
 
     if (grav) {
         player.vel.addScaled(grav, dt);
-        player.vel.scale(Math.pow(0.98, dt * 60));
+        player.vel.scale(Math.pow(GRAV_ZONE_DAMP_PER_60, dt * 60));
     } else {
-        player.vel.scale(Math.pow(0.995, dt * 60));
+        player.vel.scale(Math.pow(ZERO_G_DAMP_PER_60, dt * 60));
+    }
+
+    applySoftBoundaryReturn(player, dt);
+
+    const spd = player.vel.length();
+    if (spd > MAX_PLAYER_SPEED) {
+        player.vel.scale(MAX_PLAYER_SPEED / spd);
     }
 
     // Position integration
@@ -349,6 +470,7 @@ function stepPlayerPhysics(player, dt) {
  * position to the input's timestamp.
  */
 function tryGrabLootPod(player, inputTimestamp, serverTime) {
+    if (player.gameStatus !== 'active') return null;
     // Travel back to inputTimestamp
     const rewindPos = player.getPositionAtTime(inputTimestamp);
 
@@ -377,8 +499,53 @@ function tryGrabLootPod(player, inputTimestamp, serverTime) {
 const players = new Map();     // id → ServerPlayer
 let nextPlayerId = 1;
 let tickCount = 0;
+/** Players who have already completed extraction this session */
+const playersExtracted = new Set();
 
 function getServerTime() { return Date.now(); }
+
+function bustPlayer(player, guardId, serverTime) {
+    if (player.gameStatus !== 'active') return;
+    player.gameStatus = 'caught';
+    player.vel.set(0, 0, 0);
+
+    for (const pod of lootPods) {
+        if (pod.holder === player.id) {
+            pod.state = 'idle';
+            pod.holder = null;
+            pod.pos.copy(player.pos).add(new Vec3(0, 0.8, 0));
+        }
+    }
+
+    for (const g of guards) {
+        if (g.targetPlayerId === player.id) {
+            g.state = GuardState.PATROL;
+            g.targetPlayerId = null;
+            g.lastKnownPos = null;
+            g.alertLevel = 0;
+        }
+    }
+
+    broadcast({
+        type: 'player_caught',
+        playerId: player.id,
+        guardId,
+        serverTime,
+        message: 'Security apprehended you — cargo dropped. Press R to retry.',
+    });
+}
+
+function checkGuardCatches() {
+    for (const guard of guards) {
+        if (guard.state !== GuardState.CHASE || !guard.targetPlayerId) continue;
+        const pl = players.get(guard.targetPlayerId);
+        if (!pl || pl.gameStatus !== 'active') continue;
+        if (guard.pos.distanceTo(pl.pos) > GUARD_CATCH_RANGE) continue;
+        if (!hasLineOfSight(guard.pos, pl.pos, walls)) continue;
+        bustPlayer(pl, guard.id, getServerTime());
+        break;
+    }
+}
 
 // ============================= GAME TICK =====================================
 
@@ -393,10 +560,15 @@ function gameTick() {
         // process ~3 inputs per tick per player
         while (player.inputQueue.length > 0) {
             const input = player.inputQueue.shift();
-            applyInput(player, input, SERVER_DT / 3, serverTime);  // spread across sub-steps
             player.lastInputSeq = input.seq;
 
-            // Handle actions
+            const canMove = player.gameStatus === 'active' || player.gameStatus === 'extracted';
+            if (canMove) {
+                applyInput(player, input, SERVER_DT / 3, serverTime);
+            }
+
+            if (player.gameStatus !== 'active') continue;
+
             if (input.action === 'grab') {
                 const grabbed = tryGrabLootPod(player, input.timestamp, serverTime);
                 if (grabbed) {
@@ -404,13 +576,15 @@ function gameTick() {
                         type: 'grab_result',
                         playerId: player.id,
                         podId: grabbed.id,
-                        success: true
+                        success: true,
+                        value: grabbed.value,
+                        displayName: grabbed.displayName,
+                        tier: grabbed.tier,
                     });
                 }
             }
 
             if (input.action === 'interact') {
-                // Door interaction: toggle nearest door
                 for (const door of doors) {
                     if (player.pos.distanceTo(door.pos) < 5) {
                         door.state = door.state === 'closed' ? 'open' : 'closed';
@@ -435,6 +609,47 @@ function gameTick() {
         }
     }
 
+    // --- Update all guards ---
+    for (const guard of guards) {
+        updateGuard(guard, guards, players, level, SERVER_DT, serverTime);
+    }
+
+    checkGuardCatches();
+
+    // --- Extraction win: active operative + cargo in bay + minimum value ---
+    for (const [, player] of players) {
+        if (player.gameStatus !== 'active') continue;
+        if (playersExtracted.has(player.id)) continue;
+
+        const heldPods = lootPods.filter(pod => pod.holder === player.id);
+        if (heldPods.length === 0) continue;
+
+        const credits = heldPods.reduce((s, p) => s + (p.value || 0), 0);
+        if (credits < MIN_EXTRACT_CREDITS) continue;
+
+        if (player.pos.distanceTo(EXTRACT_CENTER) > EXTRACT_RADIUS) continue;
+
+        const primary = heldPods[0];
+        playersExtracted.add(player.id);
+        player.gameStatus = 'extracted';
+
+        for (const pod of heldPods) {
+            pod.state = 'idle';
+            pod.holder = null;
+            pod.pos.copy(EXTRACT_CENTER).add(new Vec3(0, -1.8, 0));
+        }
+
+        broadcast({
+            type: 'mission_complete',
+            playerId: player.id,
+            credits,
+            podId: primary.id,
+            lootName: primary.displayName,
+            tier: primary.tier,
+            message: `Extraction confirmed — ${credits} credits secured (${primary.displayName}).`,
+        });
+    }
+
     // --- Build and broadcast state snapshot ---
     const snapshot = buildSnapshot(serverTime);
     broadcastSnapshot(snapshot);
@@ -448,7 +663,8 @@ function buildSnapshot(serverTime) {
             pos: p.pos.toJSON(),
             vel: p.vel.toJSON(),
             rot: p.rot,
-            lastInputSeq: p.lastInputSeq
+            lastInputSeq: p.lastInputSeq,
+            gameStatus: p.gameStatus,
         });
     }
 
@@ -460,7 +676,10 @@ function buildSnapshot(serverTime) {
             pos:   pod.pos.toJSON(),
             rot:   { x:0, y:0, z:0, w:1 },
             state: pod.state,
-            holder: pod.holder
+            holder: pod.holder,
+            value: pod.value,
+            tier: pod.tier,
+            displayName: pod.displayName,
         });
     }
     for (const door of doors) {
@@ -473,12 +692,20 @@ function buildSnapshot(serverTime) {
         });
     }
 
+    // Guard states
+    const guardStates = guards.map(g => g.toJSON());
+
     return {
         type:      'snapshot',
         tick:      tickCount,
         serverTime: serverTime,
         players:   playerStates,
-        objects:   objectStates
+        objects:   objectStates,
+        guards:    guardStates,
+        gameLoop: {
+            minExtractCredits: MIN_EXTRACT_CREDITS,
+            loseOnCaught: true,
+        },
     };
 }
 
@@ -523,7 +750,10 @@ function broadcastSnapshot(snapshot) {
     for (const [, p] of players) {
         if (p.ws.readyState !== 1) continue;
         // Each client needs to know which of their inputs the server has processed
-        const personalised = Object.assign({}, snapshot, { yourId: p.id });
+        const personalised = Object.assign({}, snapshot, {
+            yourId: p.id,
+            yourGameStatus: p.gameStatus,
+        });
         p.ws.send(JSON.stringify(personalised));
     }
 }
@@ -547,12 +777,44 @@ wss.on('connection', (ws) => {
         type: 'welcome',
         id:   id,
         spawn: player.pos.toJSON(),
-        lootPods: lootPods.map(l => ({ id: l.id, pos: l.pos.toJSON(), state: l.state })),
+        lootPods: lootPods.map(l => ({
+            id: l.id,
+            pos: l.pos.toJSON(),
+            state: l.state,
+            value: l.value,
+            tier: l.tier,
+            displayName: l.displayName,
+        })),
         doors: doors.map(d => ({ id: d.id, pos: d.pos.toJSON(), state: d.state })),
+        guards: guards.map(g => g.toJSON()),
         players: Array.from(players.values()).map(p => ({
             id: p.id,
             pos: p.pos.toJSON()
-        }))
+        })),
+        extractZone: { center: EXTRACT_CENTER.toJSON(), radius: EXTRACT_RADIUS },
+        stationBounds: { min: STATION_BOUNDS.min.toJSON(), max: STATION_BOUNDS.max.toJSON() },
+        tuning: {
+            pushForce: PUSH_FORCE,
+            pushCooldownMs: PUSH_COOLDOWN,
+            maxSpeed: MAX_PLAYER_SPEED,
+            zeroGDampingPer60: ZERO_G_DAMP_PER_60,
+            gravDampingPer60: GRAV_ZONE_DAMP_PER_60,
+        },
+        missionBrief:
+            'Steal cargo (E), use doors (F), avoid guard sightlines, extract in the teal ring with ≥' + MIN_EXTRACT_CREDITS + ' credits worth of loot. Caught in a chase = busted. H = help · R = reset.',
+        tutorialSteps: TUTORIAL_STEPS,
+        gameLoop: {
+            minExtractCredits: MIN_EXTRACT_CREDITS,
+            objectives: [
+                'Locate loot pods (crystal markers). Each has a credit value — higher tiers lie deeper in the station.',
+                'Open bulkheads with F to reach new sections. Check the minimap for layout and guards.',
+                'Avoid being seen; if a guard chases you, break line of sight. If one closes in while they still see you, you lose.',
+                'Enter the extraction bay with stolen cargo worth at least ' + MIN_EXTRACT_CREDITS + ' credits to win.',
+            ],
+            winCondition: 'Reach extraction zone while holding valid cargo (value ≥ ' + MIN_EXTRACT_CREDITS + ').',
+            loseCondition: 'A guard catches you during CHASE (close range + line of sight). Cargo is dropped; use R to retry.',
+            lootTiers: ['standard', 'secured', 'vault'],
+        },
     }));
 
     // Notify others
@@ -581,6 +843,19 @@ wss.on('connection', (ws) => {
             }
 
             if (msg.type === 'drop') {
+                for (const pod of lootPods) {
+                    if (pod.holder === id) {
+                        pod.state = 'idle';
+                        pod.holder = null;
+                    }
+                }
+            }
+
+            if (msg.type === 'reset_stuck') {
+                player.vel.set(0, 0, 0);
+                player.pos.copy(Vec3.from(SPAWN_POINTS[player.spawnIndex % SPAWN_POINTS.length]));
+                playersExtracted.delete(id);
+                player.gameStatus = 'active';
                 for (const pod of lootPods) {
                     if (pod.holder === id) {
                         pod.state = 'idle';

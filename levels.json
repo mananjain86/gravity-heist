@@ -1,0 +1,355 @@
+{
+  "levels": [
+    {
+      "id": 1,
+      "name": "Waystation Kappa",
+      "description": "A small decommissioned refuelling depot. One drowsy guard, obvious vault. Tutorial-friendly.",
+      "time_limit_seconds": 180,
+      "rooms": [
+        {
+          "id": "entry_bay",
+          "label": "Entry Bay",
+          "bounds": { "x": 0, "y": 0, "w": 400, "h": 300 },
+          "gravity_vector": { "x": 0, "y": 0 },
+          "contents": ["crates", "airlock_door", "tool_rack"]
+        },
+        {
+          "id": "crew_quarters",
+          "label": "Crew Quarters",
+          "bounds": { "x": 450, "y": 0, "w": 300, "h": 300 },
+          "gravity_vector": { "x": 0, "y": 0 },
+          "contents": ["bunks", "locker_x3", "viewport"]
+        },
+        {
+          "id": "vault_room",
+          "label": "Vault Room",
+          "bounds": { "x": 800, "y": 50, "w": 250, "h": 200 },
+          "gravity_vector": { "x": 0, "y": 0 },
+          "contents": ["vault_door", "security_panel", "ceiling_light"]
+        }
+      ],
+      "corridors": [
+        { "id": "corr_1", "from": "entry_bay", "to": "crew_quarters", "width": 60, "length": 50 },
+        { "id": "corr_2", "from": "crew_quarters", "to": "vault_room", "width": 60, "length": 50 }
+      ],
+      "vault_location": { "room_id": "vault_room", "position": { "x": 950, "y": 150 } },
+      "loot_pods": [
+        { "id": "pod_1", "room_id": "entry_bay",    "position": { "x": 80,  "y": 120 }, "weight": 1.0, "points": 200 },
+        { "id": "pod_2", "room_id": "crew_quarters", "position": { "x": 500, "y": 80  }, "weight": 1.5, "points": 350 },
+        { "id": "pod_3", "room_id": "vault_room",    "position": { "x": 880, "y": 130 }, "weight": 2.0, "points": 800 }
+      ],
+      "guard_paths": [
+        {
+          "id": "guard_1",
+          "patrol": [
+            { "x": 200, "y": 150 },
+            { "x": 480, "y": 150 },
+            { "x": 600, "y": 150 },
+            { "x": 480, "y": 150 }
+          ],
+          "speed": 80,
+          "alert_radius": 120,
+          "sight_angle_deg": 90
+        }
+      ],
+      "gravity_switches": [
+        {
+          "id": "gs_1",
+          "position": { "x": 430, "y": 150 },
+          "affects_zone_id": "vault_room",
+          "new_gravity": { "x": 0, "y": 0 },
+          "note": "Already off — decorative. Teaches the mechanic with no consequence."
+        }
+      ],
+      "escape_pod_location": { "room_id": "entry_bay", "position": { "x": 30, "y": 250 } }
+    },
+
+    {
+      "id": 2,
+      "name": "Orbital Relay Echo-7",
+      "description": "A working comms relay with shifting gravity zones and two alert guards. Vault is behind one gravity-flip puzzle.",
+      "time_limit_seconds": 240,
+      "rooms": [
+        {
+          "id": "docking_ring",
+          "label": "Docking Ring",
+          "bounds": { "x": 0, "y": 200, "w": 350, "h": 300 },
+          "gravity_vector": { "x": 0, "y": 0 },
+          "contents": ["airlock", "fuel_canisters", "maintenance_drone_idle"]
+        },
+        {
+          "id": "comms_hub",
+          "label": "Comms Hub",
+          "bounds": { "x": 400, "y": 0, "w": 400, "h": 700 },
+          "gravity_vector": { "x": 0, "y": 2.5 },
+          "note": "Has mild downward gravity — unusual, disorienting for new players.",
+          "contents": ["server_racks", "terminal_x2", "ceiling_fan"]
+        },
+        {
+          "id": "gravity_lock",
+          "label": "Gravity Lock",
+          "bounds": { "x": 850, "y": 200, "w": 200, "h": 300 },
+          "gravity_vector": { "x": 0, "y": 0 },
+          "contents": ["switch_panel", "warning_signs"]
+        },
+        {
+          "id": "vault_chamber",
+          "label": "Vault Chamber",
+          "bounds": { "x": 1100, "y": 150, "w": 300, "h": 400 },
+          "gravity_vector": { "x": 0, "y": -3.0 },
+          "note": "Inverted gravity. Players must flip the gravity_lock switch first to neutralise.",
+          "contents": ["vault_door", "inverted_crates", "mounted_camera"]
+        }
+      ],
+      "corridors": [
+        { "id": "corr_1", "from": "docking_ring", "to": "comms_hub",    "width": 70, "length": 50 },
+        { "id": "corr_2", "from": "comms_hub",    "to": "gravity_lock", "width": 60, "length": 50 },
+        { "id": "corr_3", "from": "gravity_lock", "to": "vault_chamber","width": 60, "length": 50 }
+      ],
+      "vault_location": { "room_id": "vault_chamber", "position": { "x": 1250, "y": 320 } },
+      "loot_pods": [
+        { "id": "pod_1", "room_id": "docking_ring",  "position": { "x": 100, "y": 280 }, "weight": 1.0, "points": 300  },
+        { "id": "pod_2", "room_id": "comms_hub",     "position": { "x": 550, "y": 400 }, "weight": 2.0, "points": 500  },
+        { "id": "pod_3", "room_id": "comms_hub",     "position": { "x": 650, "y": 600 }, "weight": 1.5, "points": 400  },
+        { "id": "pod_4", "room_id": "vault_chamber", "position": { "x": 1150,"y": 200 }, "weight": 3.0, "points": 1000 }
+      ],
+      "guard_paths": [
+        {
+          "id": "guard_1",
+          "patrol": [
+            { "x": 150, "y": 350 },
+            { "x": 420, "y": 350 },
+            { "x": 420, "y": 100 },
+            { "x": 150, "y": 100 }
+          ],
+          "speed": 90,
+          "alert_radius": 140,
+          "sight_angle_deg": 100
+        },
+        {
+          "id": "guard_2",
+          "patrol": [
+            { "x": 600, "y": 400 },
+            { "x": 800, "y": 400 },
+            { "x": 900, "y": 300 },
+            { "x": 800, "y": 200 },
+            { "x": 600, "y": 200 }
+          ],
+          "speed": 100,
+          "alert_radius": 130,
+          "sight_angle_deg": 110
+        }
+      ],
+      "gravity_switches": [
+        {
+          "id": "gs_1",
+          "position": { "x": 950, "y": 350 },
+          "affects_zone_id": "vault_chamber",
+          "new_gravity": { "x": 0, "y": 0 },
+          "note": "Must be activated before vault_chamber is safely traversable."
+        }
+      ],
+      "escape_pod_location": { "room_id": "docking_ring", "position": { "x": 20, "y": 450 } }
+    },
+
+    {
+      "id": 3,
+      "name": "The Ouroboros Ring",
+      "description": "A rotating ring station. Rooms are oriented radially — each has its own gravity pointing toward the ring's outer hull. Four guards with overlapping patrol paths. Vault is behind two sequential gravity-flip puzzles. Escape pod is on the far side of the ring from spawn.",
+      "time_limit_seconds": 300,
+      "ring_config": {
+        "centre": { "x": 1000, "y": 1000 },
+        "inner_radius": 500,
+        "outer_radius": 800,
+        "rotation_speed_deg_per_sec": 3,
+        "note": "Room bounds are in world space. Gravity always points from ring centre outward (centrifugal). Magnitude 4.0."
+      },
+      "rooms": [
+        {
+          "id": "spoke_north",
+          "label": "North Spoke — Maintenance",
+          "bounds": { "x": 850, "y": 200, "w": 300, "h": 300 },
+          "gravity_vector": { "x": 0, "y": -4.0 },
+          "contents": ["airlock_entry", "tool_crates", "venting_pipe"]
+        },
+        {
+          "id": "arc_northeast",
+          "label": "NE Arc — Life Support",
+          "bounds": { "x": 1200, "y": 200, "w": 350, "h": 300 },
+          "gravity_vector": { "x": 2.8, "y": -2.8 },
+          "contents": ["oxygen_tanks", "pressure_gauges", "emergency_suits"]
+        },
+        {
+          "id": "spoke_east",
+          "label": "East Spoke — Security Hub",
+          "bounds": { "x": 1500, "y": 500, "w": 300, "h": 300 },
+          "gravity_vector": { "x": 4.0, "y": 0 },
+          "contents": ["guard_station", "camera_monitors", "weapon_rack"]
+        },
+        {
+          "id": "arc_southeast",
+          "label": "SE Arc — Cargo Hold",
+          "bounds": { "x": 1400, "y": 900, "w": 350, "h": 300 },
+          "gravity_vector": { "x": 2.8, "y": 2.8 },
+          "contents": ["cargo_containers_x6", "magnetic_clamps", "broken_light"]
+        },
+        {
+          "id": "gravity_relay_1",
+          "label": "Gravity Relay Alpha",
+          "bounds": { "x": 1100, "y": 1200, "w": 250, "h": 250 },
+          "gravity_vector": { "x": 0, "y": 4.0 },
+          "contents": ["relay_switch_panel", "flickering_display", "coolant_leak"]
+        },
+        {
+          "id": "gravity_relay_2",
+          "label": "Gravity Relay Beta",
+          "bounds": { "x": 650, "y": 1200, "w": 250, "h": 250 },
+          "gravity_vector": { "x": 0, "y": 4.0 },
+          "contents": ["relay_switch_panel", "shielded_conduit", "access_hatch"]
+        },
+        {
+          "id": "vault_core",
+          "label": "The Core Vault",
+          "bounds": { "x": 850, "y": 900, "w": 300, "h": 300 },
+          "gravity_vector": { "x": 0, "y": 0 },
+          "gravity_note": "Starts at { x:0, y:6.0 } — crushing downward. Requires BOTH relay switches flipped to neutralise.",
+          "initial_gravity_vector": { "x": 0, "y": 6.0 },
+          "contents": ["reinforced_vault_door", "laser_grid_inactive", "dual_lock_panel"]
+        },
+        {
+          "id": "arc_northwest",
+          "label": "NW Arc — Engineering",
+          "bounds": { "x": 550, "y": 200, "w": 350, "h": 300 },
+          "gravity_vector": { "x": -2.8, "y": -2.8 },
+          "contents": ["engine_manifolds", "maintenance_bot_idle", "plasma_cutter"]
+        },
+        {
+          "id": "spoke_west",
+          "label": "West Spoke — Escape Bay",
+          "bounds": { "x": 200, "y": 500, "w": 300, "h": 300 },
+          "gravity_vector": { "x": -4.0, "y": 0 },
+          "contents": ["escape_pod", "emergency_beacon", "medkit"]
+        }
+      ],
+      "corridors": [
+        { "id": "corr_1",  "from": "spoke_north",     "to": "arc_northeast",   "width": 65, "length": 80 },
+        { "id": "corr_2",  "from": "arc_northeast",   "to": "spoke_east",      "width": 65, "length": 80 },
+        { "id": "corr_3",  "from": "spoke_east",      "to": "arc_southeast",   "width": 65, "length": 80 },
+        { "id": "corr_4",  "from": "arc_southeast",   "to": "gravity_relay_1", "width": 65, "length": 80 },
+        { "id": "corr_5",  "from": "gravity_relay_1", "to": "vault_core",      "width": 55, "length": 60 },
+        { "id": "corr_6",  "from": "vault_core",      "to": "gravity_relay_2", "width": 55, "length": 60 },
+        { "id": "corr_7",  "from": "gravity_relay_2", "to": "arc_northwest",   "width": 65, "length": 80 },
+        { "id": "corr_8",  "from": "arc_northwest",   "to": "spoke_north",     "width": 65, "length": 80 },
+        { "id": "corr_9",  "from": "arc_northwest",   "to": "spoke_west",      "width": 65, "length": 80 },
+        { "id": "corr_10", "from": "spoke_east",      "to": "spoke_west",      "width": 50, "length": 300, "note": "Inner ring shortcut — tight, no cover" }
+      ],
+      "vault_location": {
+        "room_id": "vault_core",
+        "position": { "x": 1000, "y": 1050 },
+        "unlock_requires": ["gs_relay_1", "gs_relay_2"],
+        "note": "Both gravity switches must be flipped before the vault door will respond to interaction."
+      },
+      "loot_pods": [
+        { "id": "pod_1", "room_id": "spoke_north",     "position": { "x": 950,  "y": 250  }, "weight": 1.0, "points": 300  },
+        { "id": "pod_2", "room_id": "arc_northeast",   "position": { "x": 1300, "y": 280  }, "weight": 1.5, "points": 500  },
+        { "id": "pod_3", "room_id": "arc_southeast",   "position": { "x": 1500, "y": 980  }, "weight": 2.0, "points": 600  },
+        { "id": "pod_4", "room_id": "spoke_east",      "position": { "x": 1560, "y": 600  }, "weight": 1.0, "points": 400  },
+        { "id": "pod_5", "room_id": "gravity_relay_1", "position": { "x": 1180, "y": 1300 }, "weight": 2.5, "points": 700  },
+        { "id": "pod_6", "room_id": "vault_core",      "position": { "x": 870,  "y": 920  }, "weight": 4.0, "points": 2000, "note": "Primary objective. Very heavy — slows player significantly." },
+        { "id": "pod_7", "room_id": "arc_northwest",   "position": { "x": 600,  "y": 280  }, "weight": 1.5, "points": 450  }
+      ],
+      "guard_paths": [
+        {
+          "id": "guard_1",
+          "label": "Ring Patrol Alpha",
+          "patrol": [
+            { "x": 1000, "y": 280 },
+            { "x": 1350, "y": 350 },
+            { "x": 1580, "y": 650 },
+            { "x": 1350, "y": 350 }
+          ],
+          "speed": 95,
+          "alert_radius": 140,
+          "sight_angle_deg": 100,
+          "covers_rooms": ["spoke_north", "arc_northeast", "spoke_east"]
+        },
+        {
+          "id": "guard_2",
+          "label": "Ring Patrol Beta",
+          "patrol": [
+            { "x": 1580, "y": 650 },
+            { "x": 1480, "y": 1050 },
+            { "x": 1200, "y": 1280 },
+            { "x": 1480, "y": 1050 }
+          ],
+          "speed": 100,
+          "alert_radius": 130,
+          "sight_angle_deg": 110,
+          "covers_rooms": ["spoke_east", "arc_southeast", "gravity_relay_1"],
+          "overlap_with": ["guard_1", "guard_3"],
+          "overlap_note": "Overlaps guard_1 at spoke_east. Overlaps guard_3 near gravity_relay_1 corridor."
+        },
+        {
+          "id": "guard_3",
+          "label": "Vault Warden",
+          "patrol": [
+            { "x": 1000, "y": 1280 },
+            { "x": 870,  "y": 1050 },
+            { "x": 730,  "y": 1280 },
+            { "x": 870,  "y": 1050 }
+          ],
+          "speed": 85,
+          "alert_radius": 160,
+          "sight_angle_deg": 120,
+          "covers_rooms": ["gravity_relay_1", "vault_core", "gravity_relay_2"],
+          "overlap_with": ["guard_2", "guard_4"],
+          "overlap_note": "This guard's path creates a pincer with guard_2 near the vault approach. Players must time both."
+        },
+        {
+          "id": "guard_4",
+          "label": "Ring Patrol Gamma",
+          "patrol": [
+            { "x": 730,  "y": 1280 },
+            { "x": 600,  "y": 1000 },
+            { "x": 400,  "y": 650  },
+            { "x": 600,  "y": 1000 }
+          ],
+          "speed": 95,
+          "alert_radius": 135,
+          "sight_angle_deg": 100,
+          "covers_rooms": ["gravity_relay_2", "arc_northwest", "spoke_west"],
+          "overlap_with": ["guard_3"],
+          "overlap_note": "Overlaps guard_3 near gravity_relay_2. Players exiting the vault face both simultaneously."
+        }
+      ],
+      "gravity_switches": [
+        {
+          "id": "gs_relay_1",
+          "position": { "x": 1180, "y": 1290 },
+          "room_id": "gravity_relay_1",
+          "affects_zone_id": "vault_core",
+          "effect": "reduces vault_core gravity from { x:0,y:6.0 } to { x:0,y:3.0 }",
+          "note": "First of two required flips. Partial relief — vault is survivable but still difficult without second switch."
+        },
+        {
+          "id": "gs_relay_2",
+          "position": { "x": 730, "y": 1290 },
+          "room_id": "gravity_relay_2",
+          "affects_zone_id": "vault_core",
+          "effect": "reduces vault_core gravity from { x:0,y:3.0 } to { x:0,y:0 } (requires gs_relay_1 already active)",
+          "note": "Second required flip. Guards 3 and 4 patrol both relay rooms — splitting the team is the intended solution."
+        }
+      ],
+      "escape_pod_location": {
+        "room_id": "spoke_west",
+        "position": { "x": 250, "y": 620 },
+        "note": "Diametrically opposite the spawn point (spoke_north). Full ring traversal required to extract."
+      },
+      "designer_notes": {
+        "intended_flow": "Players spawn at spoke_north. Scout the ring. Split: one player flips gs_relay_1 (distracting guard_2), other flips gs_relay_2 (avoiding guard_4). Reunite at vault_core with zero gravity. Grab pod_6. Sprint the inner corridor shortcut while guards are out of position. Escape via spoke_west.",
+        "tension_peak": "Exiting vault_core with the heavy pod — guard_3 and guard_4 overlap directly on the extraction path.",
+        "optional_challenge": "Collecting all 7 loot pods requires routing through spoke_east twice, passing guard_1 and guard_2 overlap zone."
+      }
+    }
+  ]
+}

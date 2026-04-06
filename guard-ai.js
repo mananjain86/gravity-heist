@@ -32,17 +32,17 @@ class Vec3 {
 
 // ============================= CONSTANTS ====================================
 
-const GUARD_SPEED           = 5.2;     // units/s patrol (slower = more stealth space)
-const GUARD_CHASE_SPEED     = 8.5;     // units/s chase (guards are bulky, not rockets)
-const GUARD_DETECTION_RANGE = 38;      // must get fairly close to be spotted
-const GUARD_ALERT_RADIUS    = 65;     // nearby guards only (no station-wide hive mind)
+const GUARD_SPEED           = 4.8;     // units/s patrol (slower = more stealth space)
+const GUARD_CHASE_SPEED     = 7.0;     // units/s chase — tuned for forgiving early sessions
+const GUARD_DETECTION_RANGE = 30;      // must get fairly close to be spotted
+const GUARD_ALERT_RADIUS    = 52;     // nearby guards only (no station-wide hive mind)
 const GUARD_GRAB_RANGE      = 3.5;     // units — range to "tag" a player
 const GUARD_COLLIDER_RADIUS = 1.0;
 const GUARD_RESTITUTION     = 0.3;
 const GUARD_DAMPING         = 0.9;     // slightly heavier damping = less erratic motion
 const GUARD_ARRIVAL_DIST    = 2.0;     // close enough to waypoint
-const GUARD_FOV_DOT         = 0.42;    // ~65° half-angle cone (only what's in front)
-const CHASE_LOS_TIMEOUT     = 4.0;     // seconds without LOS → SEARCH
+const GUARD_FOV_DOT         = 0.52;    // narrower cone — easier to stay out of sight
+const CHASE_LOS_TIMEOUT     = 5.5;     // seconds without LOS → SEARCH (more time to break away)
 const SEARCH_LOOK_DURATION  = 3.0;     // seconds to scan before returning to PATROL
 const RAYCAST_STEP          = 0.5;     // step size for LOS ray march
 
@@ -313,6 +313,7 @@ function updateGuard(guard, allGuards, playersMap, level, dt, serverTime) {
     let closestDist = Infinity;
 
     for (const player of players) {
+        if (player.guardImmuneUntil != null && serverTime < player.guardImmuneUntil) continue;
         const dist = guard.pos.distanceTo(player.pos);
         if (dist > GUARD_DETECTION_RANGE) continue;
 

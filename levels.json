@@ -3,7 +3,7 @@
     {
       "id": 1,
       "name": "Waystation Kappa",
-      "description": "A small decommissioned refuelling depot. One drowsy guard, obvious vault. Tutorial-friendly.",
+      "description": "A small decommissioned refuelling depot. No patrols in the entry bay — obvious vault. Tutorial-friendly.",
       "time_limit_seconds": 180,
       "rooms": [
         {
@@ -38,20 +38,7 @@
         { "id": "pod_2", "room_id": "crew_quarters", "position": { "x": 500, "y": 80  }, "weight": 1.5, "points": 350 },
         { "id": "pod_3", "room_id": "vault_room",    "position": { "x": 880, "y": 130 }, "weight": 2.0, "points": 800 }
       ],
-      "guard_paths": [
-        {
-          "id": "guard_1",
-          "patrol": [
-            { "x": 200, "y": 150 },
-            { "x": 480, "y": 150 },
-            { "x": 600, "y": 150 },
-            { "x": 480, "y": 150 }
-          ],
-          "speed": 80,
-          "alert_radius": 120,
-          "sight_angle_deg": 90
-        }
-      ],
+      "guard_paths": [],
       "gravity_switches": [
         {
           "id": "gs_1",
@@ -67,7 +54,7 @@
     {
       "id": 2,
       "name": "Orbital Relay Echo-7",
-      "description": "A working comms relay with shifting gravity zones and two alert guards. Vault is behind one gravity-flip puzzle.",
+      "description": "A working comms relay with shifting gravity zones and one alert guard on patrol. Vault is behind one gravity-flip puzzle.",
       "time_limit_seconds": 240,
       "rooms": [
         {
@@ -122,22 +109,9 @@
             { "x": 420, "y": 100 },
             { "x": 150, "y": 100 }
           ],
-          "speed": 90,
-          "alert_radius": 140,
-          "sight_angle_deg": 100
-        },
-        {
-          "id": "guard_2",
-          "patrol": [
-            { "x": 600, "y": 400 },
-            { "x": 800, "y": 400 },
-            { "x": 900, "y": 300 },
-            { "x": 800, "y": 200 },
-            { "x": 600, "y": 200 }
-          ],
-          "speed": 100,
-          "alert_radius": 130,
-          "sight_angle_deg": 110
+          "speed": 85,
+          "alert_radius": 120,
+          "sight_angle_deg": 95
         }
       ],
       "gravity_switches": [

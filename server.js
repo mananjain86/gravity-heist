@@ -16,7 +16,6 @@ const http = require('http');
 const fs   = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
-const { createGuard, updateGuard, GuardState, hasLineOfSight } = require('./guard-ai');
 
 // ============================= CONSTANTS ====================================
 
@@ -28,7 +27,6 @@ const MAX_PLAYERS     = 4;
 const PUSH_FORCE      = 6.5;               // impulse per push (tuned for controlled EVA)
 const PUSH_COOLDOWN   = 320;               // ms
 const COLLIDER_RADIUS = 1.0;
-const PUSH_REACH      = COLLIDER_RADIUS + 2.5;
 const RESTITUTION     = 0.4;
 /** Zero-G velocity damping per “frame” at 60 Hz equivalent: higher = less drift */
 const ZERO_G_DAMP_PER_60 = 0.986;
@@ -38,14 +36,11 @@ const BOUNDARY_RETURN_STRENGTH = 14;       // soft return acceleration scale out
 const EXTRACT_RADIUS = 7;                // extraction trigger radius (center set after Vec3)
 const GRAB_RANGE      = 4.0;                 // units – how close to grab a loot pod
 /** Minimum cargo value (credits) required to call extraction valid */
-const MIN_EXTRACT_CREDITS = 40;
-/** Guard must be this close (u) and have LOS while chasing to bust the player */
-const GUARD_CATCH_RANGE = 3.6;
-
+const MIN_EXTRACT_CREDITS = 32;
 const TUTORIAL_STEPS = [
     {
         title: '1 · EVA thrust',
-        body: 'You drift in zero-G. When a surface is in range (green HUD), press WASD and Space/Shift to push off in camera directions. Movement is damped so you stay in control.',
+        body: 'You drift in zero-G. Press arrow keys and Space/Shift to thrust along camera directions from anywhere. Movement is damped so you stay in control.',
     },
     {
         title: '2 · Steal cargo',
@@ -56,8 +51,8 @@ const TUTORIAL_STEPS = [
         body: 'Press F near a bulkhead to open or close it. Use the minimap: cyan ring = extraction bay, gold marker = your next goal.',
     },
     {
-        title: '4 · Guards',
-        body: 'Guards patrol (green on radar) and chase if they see you (red). Break line of sight and distance to lose them. If one catches you in a chase while you are in sight — you are busted.',
+        title: '4 · Deep station',
+        body: 'Use doors (F) to reach farther sections. The minimap shows layout; the gravity lab has a heavy pull — plan your drift.',
     },
     {
         title: '5 · Extract',
@@ -224,44 +219,6 @@ const doors = [
 
 // ============================= GUARDS ========================================
 
-// Level reference object passed to guard AI
-const level = { walls, gravityZones };
-
-// Guard patrol waypoints across the station
-const guards = [
-    // Guard 1: Patrols Spawn Room
-    createGuard('guard_1',
-        { x: 10, y: -5, z: -5 },
-        [
-            { x: 10, y: -5, z: -5 },
-            { x: -10, y: -5, z: -5 },
-            { x: -10, y:  5, z:  5 },
-            { x: 10, y:  5, z:  5 },
-        ], Vec3),
-
-    // Guard 2: Patrols Corridor 1
-    createGuard('guard_2',
-        { x: 0, y: 0, z: 20 },
-        [
-            { x: 0, y: 0, z: 20 },
-            { x: 0, y: 2, z: 35 },
-            { x: 0, y: -2, z: 50 },
-            { x: 0, y: 0, z: 35 },
-        ], Vec3),
-
-    // Guard 3: Patrols Junction Room
-    createGuard('guard_3',
-        { x: 5, y: 5, z: 65 },
-        [
-            { x: 5, y: 5, z: 65 },
-            { x: -5, y: -5, z: 80 },
-            { x: -10, y: 0, z: 73 },
-            { x: 5, y: -5, z: 65 },
-        ], Vec3),
-
-    // (Reduced guard count: deep station covered by stealth-friendly patrols above)
-];
-
 // ============================= SERVER PLAYER =================================
 
 class ServerPlayer {
@@ -319,16 +276,6 @@ class ServerPlayer {
 
 // ============================= PHYSICS ======================================
 
-function findMinWallDistance(pos) {
-    let minDist = Infinity;
-    for (const w of walls) {
-        const cp = w.aabb.closestPoint(pos);
-        const dist = cp.distanceTo(pos);
-        if (dist < minDist) minDist = dist;
-    }
-    return minDist;
-}
-
 /**
  * If the player leaves the station volume, apply a gentle acceleration back toward the nearest
  * point on the playable AABB (soft boundary — no teleport).
@@ -361,24 +308,21 @@ function applyInput(player, input, dt, serverTime) {
 
     if (pushInput.lengthSq() > 0.01) {
         if (serverTime - player.lastPushTime >= PUSH_COOLDOWN) {
-            const minDist = findMinWallDistance(player.pos);
-            if (minDist <= PUSH_REACH) {
-                pushInput.normalize();
+            pushInput.normalize();
 
-                // Reconstruct world-space push direction from client camera basis
-                const fwd   = Vec3.from(input.camFwd   || {x:0,y:0,z:-1});
-                const right = Vec3.from(input.camRight  || {x:1,y:0,z:0});
-                const up    = Vec3.from(input.camUp     || {x:0,y:1,z:0});
+            // Reconstruct world-space push direction from client camera basis
+            const fwd   = Vec3.from(input.camFwd   || {x:0,y:0,z:-1});
+            const right = Vec3.from(input.camRight  || {x:1,y:0,z:0});
+            const up    = Vec3.from(input.camUp     || {x:0,y:1,z:0});
 
-                const worldPush = new Vec3();
-                worldPush.addScaled(right, pushInput.x);
-                worldPush.addScaled(up,    pushInput.y);
-                worldPush.addScaled(fwd,  -pushInput.z);
-                worldPush.normalize();
+            const worldPush = new Vec3();
+            worldPush.addScaled(right, pushInput.x);
+            worldPush.addScaled(up,    pushInput.y);
+            worldPush.addScaled(fwd,  -pushInput.z);
+            worldPush.normalize();
 
-                player.vel.addScaled(worldPush, PUSH_FORCE);
-                player.lastPushTime = serverTime;
-            }
+            player.vel.addScaled(worldPush, PUSH_FORCE);
+            player.lastPushTime = serverTime;
         }
     }
 }
@@ -504,49 +448,6 @@ const playersExtracted = new Set();
 
 function getServerTime() { return Date.now(); }
 
-function bustPlayer(player, guardId, serverTime) {
-    if (player.gameStatus !== 'active') return;
-    player.gameStatus = 'caught';
-    player.vel.set(0, 0, 0);
-
-    for (const pod of lootPods) {
-        if (pod.holder === player.id) {
-            pod.state = 'idle';
-            pod.holder = null;
-            pod.pos.copy(player.pos).add(new Vec3(0, 0.8, 0));
-        }
-    }
-
-    for (const g of guards) {
-        if (g.targetPlayerId === player.id) {
-            g.state = GuardState.PATROL;
-            g.targetPlayerId = null;
-            g.lastKnownPos = null;
-            g.alertLevel = 0;
-        }
-    }
-
-    broadcast({
-        type: 'player_caught',
-        playerId: player.id,
-        guardId,
-        serverTime,
-        message: 'Security apprehended you — cargo dropped. Press R to retry.',
-    });
-}
-
-function checkGuardCatches() {
-    for (const guard of guards) {
-        if (guard.state !== GuardState.CHASE || !guard.targetPlayerId) continue;
-        const pl = players.get(guard.targetPlayerId);
-        if (!pl || pl.gameStatus !== 'active') continue;
-        if (guard.pos.distanceTo(pl.pos) > GUARD_CATCH_RANGE) continue;
-        if (!hasLineOfSight(guard.pos, pl.pos, walls)) continue;
-        bustPlayer(pl, guard.id, getServerTime());
-        break;
-    }
-}
-
 // ============================= GAME TICK =====================================
 
 function gameTick() {
@@ -608,13 +509,6 @@ function gameTick() {
             }
         }
     }
-
-    // --- Update all guards ---
-    for (const guard of guards) {
-        updateGuard(guard, guards, players, level, SERVER_DT, serverTime);
-    }
-
-    checkGuardCatches();
 
     // --- Extraction win: active operative + cargo in bay + minimum value ---
     for (const [, player] of players) {
@@ -692,19 +586,16 @@ function buildSnapshot(serverTime) {
         });
     }
 
-    // Guard states
-    const guardStates = guards.map(g => g.toJSON());
-
     return {
         type:      'snapshot',
         tick:      tickCount,
         serverTime: serverTime,
         players:   playerStates,
         objects:   objectStates,
-        guards:    guardStates,
+        guards:    [],
         gameLoop: {
             minExtractCredits: MIN_EXTRACT_CREDITS,
-            loseOnCaught: true,
+            loseOnCaught: false,
         },
     };
 }
@@ -786,7 +677,7 @@ wss.on('connection', (ws) => {
             displayName: l.displayName,
         })),
         doors: doors.map(d => ({ id: d.id, pos: d.pos.toJSON(), state: d.state })),
-        guards: guards.map(g => g.toJSON()),
+        guards: [],
         players: Array.from(players.values()).map(p => ({
             id: p.id,
             pos: p.pos.toJSON()
@@ -801,18 +692,18 @@ wss.on('connection', (ws) => {
             gravDampingPer60: GRAV_ZONE_DAMP_PER_60,
         },
         missionBrief:
-            'Steal cargo (E), use doors (F), avoid guard sightlines, extract in the teal ring with ≥' + MIN_EXTRACT_CREDITS + ' credits worth of loot. Caught in a chase = busted. H = help · R = reset.',
+            'Steal cargo (E), use doors (F), extract in the teal ring with ≥' + MIN_EXTRACT_CREDITS + ' credits worth of loot. H = help · R = reset.',
         tutorialSteps: TUTORIAL_STEPS,
         gameLoop: {
             minExtractCredits: MIN_EXTRACT_CREDITS,
             objectives: [
                 'Locate loot pods (crystal markers). Each has a credit value — higher tiers lie deeper in the station.',
-                'Open bulkheads with F to reach new sections. Check the minimap for layout and guards.',
-                'Avoid being seen; if a guard chases you, break line of sight. If one closes in while they still see you, you lose.',
+                'Open bulkheads with F to reach new sections. Check the minimap for layout.',
+                'Use arrow keys + Space / Shift to thrust anywhere; drift is damped so you stay in control.',
                 'Enter the extraction bay with stolen cargo worth at least ' + MIN_EXTRACT_CREDITS + ' credits to win.',
             ],
             winCondition: 'Reach extraction zone while holding valid cargo (value ≥ ' + MIN_EXTRACT_CREDITS + ').',
-            loseCondition: 'A guard catches you during CHASE (close range + line of sight). Cargo is dropped; use R to retry.',
+            loseCondition: 'No combat loss in this build — focus on extraction.',
             lootTiers: ['standard', 'secured', 'vault'],
         },
     }));

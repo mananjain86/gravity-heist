@@ -5,16 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zero-Gravity Space Station Heist</title>
     <style>
-        body {
+        html, body {
             margin: 0;
             overflow: hidden;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
             background-color: #000;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            display: block;
+            max-width: 100vw;
+            max-height: 100dvh;
+            touch-action: none;
         }
         #ui {
             position: absolute;
             top: 20px;
             left: 20px;
+            z-index: 10;
             color: #ddd;
             background: rgba(10, 15, 25, 0.85);
             padding: 20px;
@@ -270,6 +283,7 @@
             position: absolute;
             top: 20px;
             right: 20px;
+            z-index: 10;
             color: #ddd;
             background: rgba(10, 15, 25, 0.8);
             padding: 12px 16px;
@@ -302,7 +316,6 @@
     <!-- Networking, Minimap, Guard Renderer & Game Feel -->
     <script src="/client/net.js"></script>
     <script src="/client/minimap.js"></script>
-    <script src="/client/guard-renderer.js"></script>
     <script src="/client/game-feel.js"></script>
 </head>
 <body>
@@ -310,8 +323,8 @@
 <div id="missionBriefBar"></div>
 <div id="ui">
     <h2>Space Heist Protocol</h2>
-    <p>Camera: <span class="highlight">Drag</span> orbit · <span class="highlight">Scroll</span> zoom</p>
-    <p>Thrust (near surface): <span class="highlight">W A S D</span> · <span class="highlight">Space / Shift</span> up/down</p>
+    <p>Camera: <span class="highlight">Drag</span> orbit anywhere · <span class="highlight">Scroll</span> zoom</p>
+    <p>Thrust: <span class="highlight">↑ ↓ ← →</span> · <span class="highlight">Space / Shift</span> up/down</p>
     <p>Loot <span class="highlight">E</span> · Door <span class="highlight">F</span> · Drop <span class="highlight">Q</span></p>
     <p><span class="highlight">H</span> full controls · <span class="highlight">R</span> reset if stuck</p>
     <div id="statusText" style="color: #ff4444;">Status: Floating in Void</div>
@@ -350,11 +363,11 @@
 <div id="helpOverlay">
     <div class="panel">
         <h2>Controls &amp; goals</h2>
-        <p><strong>Move:</strong> You only get a thrust impulse when a wall is within reach (green status). Drift is damped; stray too far and the station tug-field gently pulls you back.</p>
-        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> push along camera view · <kbd>Space</kbd> / <kbd>Shift</kbd> vertical</p>
+        <p><strong>Move:</strong> Thrust works from anywhere along camera axes (arrow keys + Space / Shift). Drift is damped; stray too far and the station tug-field gently pulls you back.</p>
+        <p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> push along camera view · <kbd>Space</kbd> / <kbd>Shift</kbd> vertical</p>
         <p><kbd>E</kbd> grab loot pod · <kbd>F</kbd> toggle nearest door · <kbd>Q</kbd> drop loot</p>
         <p><strong>Win:</strong> Hold cargo worth at least the station minimum (see top bar), enter the <strong>teal extraction ring</strong> in this bay.</p>
-        <p><strong>Lose:</strong> If a guard <em>chases</em> you, closes within tagging range, and still has line of sight, you are <strong>busted</strong> (cargo drops; use R to retry).</p>
+        <p><strong>Reset:</strong> Use <kbd>R</kbd> if you get stuck — you return to spawn (drops held cargo).</p>
         <p>Loot tiers: standard (gold) · secured (orange) · vault (magenta) — higher value deeper in the station.</p>
         <p><kbd>H</kbd> click dim area to close · <kbd>R</kbd> reset to spawn</p>
     </div>
@@ -370,13 +383,21 @@
 
     const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
+    function resizeGame() {
+        const vv = window.visualViewport;
+        const w = vv ? vv.width : window.innerWidth;
+        const h = vv ? vv.height : window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    }
+    resizeGame();
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
     document.body.appendChild(renderer.domElement);
 
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    const controls = new THREE.OrbitControls(camera, document.body);
     controls.enableDamping = true;
     controls.dampingFactor = 0.085;
     controls.rotateSpeed = 0.65;
@@ -527,31 +548,21 @@
             const pushInput = new THREE.Vector3(input.dx || 0, input.dy || 0, input.dz || 0);
             if (pushInput.lengthSq() > 0.01) {
                 if (performance.now() - this.lastPushTime >= gameTuning.pushCooldownMs || input._forceReplay) {
-                    const pushReach = this.collider.radius + 2.5;
-                    let minDist = Infinity;
-                    for (const w of walls) {
-                        const cp = w.aabb.closestPoint(this.collider.center);
-                        const dist = cp.distanceTo(this.collider.center);
-                        if (dist < minDist) minDist = dist;
-                    }
-                    if (minDist <= pushReach) {
-                        pushInput.normalize();
-                        const fwd = new THREE.Vector3(input.camFwd.x, input.camFwd.y, input.camFwd.z);
-                        const right = new THREE.Vector3(input.camRight.x, input.camRight.y, input.camRight.z);
-                        const up = new THREE.Vector3(input.camUp.x, input.camUp.y, input.camUp.z);
+                    pushInput.normalize();
+                    const fwd = new THREE.Vector3(input.camFwd.x, input.camFwd.y, input.camFwd.z);
+                    const right = new THREE.Vector3(input.camRight.x, input.camRight.y, input.camRight.z);
+                    const up = new THREE.Vector3(input.camUp.x, input.camUp.y, input.camUp.z);
 
-                        const worldPush = new THREE.Vector3();
-                        worldPush.addScaledVector(right, pushInput.x);
-                        worldPush.addScaledVector(up, pushInput.y);
-                        worldPush.addScaledVector(fwd, -pushInput.z);
-                        worldPush.normalize();
+                    const worldPush = new THREE.Vector3();
+                    worldPush.addScaledVector(right, pushInput.x);
+                    worldPush.addScaledVector(up, pushInput.y);
+                    worldPush.addScaledVector(fwd, -pushInput.z);
+                    worldPush.normalize();
 
-                        this.velocity.addScaledVector(worldPush, gameTuning.pushForce);
-                        this.lastPushTime = performance.now();
+                    this.velocity.addScaledVector(worldPush, gameTuning.pushForce);
+                    this.lastPushTime = performance.now();
 
-                        // GameFeel hook: thruster particles + sound
-                        if (this._onPush) this._onPush(this.position, worldPush);
-                    }
+                    if (this._onPush) this._onPush(this.position, worldPush);
                 }
             }
         }
@@ -851,7 +862,6 @@
     // =======================================================================
     // GUARD RENDERER
     // =======================================================================
-    const guardRenderer = new GuardRenderer(scene);
 
     // =======================================================================
     // GAME FEEL (particles, audio, camera effects)
@@ -892,7 +902,7 @@
 
     const TUTORIAL_LS_KEY = 'gravityHeist_tutorial_done_v2';
     let localGameStatus = 'active';
-    let minExtractCreditsClient = 40;
+    let minExtractCreditsClient = 32;
     let tutorialStepsCache = [];
     let tutorialStepIndex = 0;
 
@@ -995,6 +1005,9 @@
     btnResetEl.addEventListener('click', requestReset);
 
     window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+            e.preventDefault();
+        }
         keys[e.code] = true;
         if (e.code === 'KeyH') {
             helpOverlayEl.classList.toggle('visible');
@@ -1061,10 +1074,6 @@
         }
         updatePlayerList();
 
-        // Create initial guard meshes
-        if (msg.guards) {
-            guardRenderer.updateFromSnapshot(msg.guards);
-        }
     });
 
     net.onPlayerJoin((msg) => {
@@ -1158,14 +1167,7 @@
             }
         }
 
-        // --- Sync guards ---
-        if (snapshot.guards) {
-            guardRenderer.updateFromSnapshot(snapshot.guards);
-
-            // Check if any guard is in CHASE state → trigger alarm
-            const anyChasing = snapshot.guards.some(g => g.state === 'CHASE');
-            gameFeel.setAlarmState(anyChasing);
-        }
+        gameFeel.setAlarmState(false);
 
         updatePlayerList();
     });
@@ -1277,8 +1279,6 @@
         controls.target.copy(smoothCameraTarget);
         controls.update();
 
-        guardRenderer.animate(frameTime);
-
         gameFeel.update(frameTime, localPlayer.position, localPlayer.velocity);
 
         const remoteForMinimap = [];
@@ -1288,7 +1288,7 @@
         }
         const lootForMinimap = latestObjects.filter(o => o.type === 'lootPod');
         const doorsForMinimap = latestObjects.filter(o => o.type === 'door');
-        const guardsForMinimap = guardRenderer.getMinimapData();
+        const guardsForMinimap = [];
         const objPt = getObjectiveWorldPoint();
         const mmHints = {
             extract: {
@@ -1328,25 +1328,13 @@
             lootHudEl.textContent = '';
         }
 
-        // --- Nearest wall distance ---
-        let minDistanceToWall = Infinity;
-        for (const w of walls) {
-            const cp = w.aabb.closestPoint(localPlayer.collider.center);
-            const dist = cp.distanceTo(localPlayer.collider.center);
-            if (dist < minDistanceToWall) minDistanceToWall = dist;
-        }
-
         // --- HUD ---
-        const pushReach = localPlayer.collider.radius + 2.5;
         if (isOutsideStationBounds(localPlayer.position, stationBoundsData)) {
             statusText.innerText = "Boundary field — gentle pull back toward the station.";
             statusText.style.color = "#ffcc66";
-        } else if (minDistanceToWall <= pushReach) {
-            statusText.innerText = "Surface in range — thrust ready (WASD / Space / Shift).";
-            statusText.style.color = "#00ffaa";
         } else {
-            statusText.innerText = "Open space — drift is damped; aim for a wall or follow the marker.";
-            statusText.style.color = "#99aacc";
+            statusText.innerText = "EVA thrust — arrow keys / Space / Shift (camera-relative). Follow the marker.";
+            statusText.style.color = "#00ffaa";
         }
 
         const GRAB_R = 4;
@@ -1381,10 +1369,10 @@
 
         // --- Gather input ---
         let dx = 0, dy = 0, dz = 0;
-        if (keys['KeyW']) dz -= 1;
-        if (keys['KeyS']) dz += 1;
-        if (keys['KeyA']) dx -= 1;
-        if (keys['KeyD']) dx += 1;
+        if (keys['ArrowUp']) dz -= 1;
+        if (keys['ArrowDown']) dz += 1;
+        if (keys['ArrowLeft']) dx -= 1;
+        if (keys['ArrowRight']) dx += 1;
         if (keys['Space']) dy += 1;
         if (keys['ShiftLeft']) dy -= 1;
 
@@ -1421,12 +1409,10 @@
         localPlayer.resolveCollisions();
     }
 
-    // Resize
-    window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+    window.addEventListener('resize', resizeGame);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resizeGame);
+    }
 
     animate();
 </script>

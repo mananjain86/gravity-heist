@@ -103,7 +103,7 @@ class GravityNet {
      * @param {string|null} action – 'grab', 'interact', or null
      * @param {{ fwd: {x,y,z}, right: {x,y,z}, up: {x,y,z} }} camBasis
      */
-    sendInput(dx, dy, dz, action, camBasis) {
+    sendInput(dx, dy, dz, action, camBasis, stabilizedMode) {
         if (!this.connected) return;
 
         this.inputSeq++;
@@ -115,6 +115,7 @@ class GravityNet {
             camFwd:    camBasis.fwd,
             camRight:  camBasis.right,
             camUp:     camBasis.up,
+            stabilizedMode: stabilizedMode,
             timestamp: this._estimateServerTime()
         };
 

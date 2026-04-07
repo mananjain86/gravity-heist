@@ -94,7 +94,7 @@ class Vec3 {
 /** Playable volume — soft return force when outside this AABB */
 const STATION_BOUNDS = {
     min: new Vec3(-92, -18, -22),
-    max: new Vec3(22, 18, 102),
+    max: new Vec3(42, 18, 152),
 };
 /** Extraction bay (spawn room, toward the open dock) — hold loot and enter to finish */
 const EXTRACT_CENTER = new Vec3(0, -6, 12);
@@ -165,31 +165,47 @@ buildRoomHollow(0, 0, 37, 10, 10, 40, ['back','front']);
 addWall(-4.8, 0, 30, 0.5, 6, 0.5);
 addWall(4.8, 0, 44, 0.5, 6, 0.5);
 
-buildRoomHollow(0, 0, 73, 30, 30, 30, ['back','left','right']);
+buildRoomHollow(0, 0, 73, 30, 30, 30, ['back','left','front']);
 addWall(-10, 0, 57, 10, 30, 2);
 addWall(10, 0, 57, 10, 30, 2);
 addWall(0, 10, 57, 10, 10, 2);
 addWall(0, -10, 57, 10, 10, 2);
-addWall(16, 0, 83, 2, 30, 10);
-addWall(16, 0, 63, 2, 30, 10);
-addWall(16, 10, 73, 2, 10, 10);
-addWall(16, -10, 73, 2, 10, 10);
 addWall(-16, 0, 83, 2, 30, 10);
 addWall(-16, 0, 63, 2, 30, 10);
 addWall(-16, 10, 73, 2, 10, 10);
 addWall(-16, -10, 73, 2, 10, 10);
 addWall(0, -14, 73, 4, 1, 4);
 
-buildRoomHollow(-37, 0, 73, 40, 10, 10, ['left','right']);
+buildRoomHollow(-37, 0, 73, 44, 10, 10, ['left','right']);
 addWall(-37, 4.8, 73, 20, 0.5, 2);
 
 buildRoomHollow(-74, 0, 73, 30, 30, 40, ['right']);
-addWall(-58, 0, 88, 2, 30, 10);
-addWall(-58, 0, 58, 2, 30, 10);
+addWall(-58, 0, 83, 2, 30, 10);
+addWall(-58, 0, 63, 2, 30, 10);
 addWall(-58, 10, 73, 2, 10, 10);
 addWall(-58, -10, 73, 2, 10, 10);
 
+// --- NEW WING ---
+// Create an opening in the "front" (+Z) wall of the Junction room
+// Right now, buildRoomHollow(0,0,73) does NOT have 'front' in openFaces. 
+// Let's cut a door hole in the front. 
+addWall(-10, 0, 89, 10, 30, 2);
+addWall(10, 0, 89, 10, 30, 2);
+addWall(0, 10, 89, 10, 10, 2);
+addWall(0, -10, 89, 10, 10, 2);
+
+// New Corridor Z+
+buildRoomHollow(0, 0, 105, 10, 10, 30, ['back', 'front']);
+
+// New Deep Vault
+buildRoomHollow(0, 0, 135, 40, 20, 30, ['back', 'left']);
+addWall(-20, 0, 125, 2, 20, 10);
+addWall(-20, 0, 145, 2, 20, 10);
+addWall(-20, 10, 135, 2, 10, 10);
+addWall(-20, -10, 135, 2, 10, 10);
+
 addGravityZone(-74, 0, 73, 28, 28, 38, 0, -15, 0);
+addGravityZone(0, 0, 135, 38, 18, 28, 0, 0, -15); // pulls towards back wall (-z)
 
 addCrate(8, 2, 8);
 addCrate(-8, -5, -4);
@@ -198,16 +214,20 @@ addCrate(0, 2, 45);
 addCrate(0, 0, 73);
 addCrate(-70, -12, 73);
 addCrate(-78, -12, 80);
+addCrate(-12, 5, 140);
+addCrate(12, -5, 130);
 
 // ============================= GAME OBJECTS ==================================
 
 // Loot pods: value = score / extract requirement; tier drives client color & minimap
+// (We add `initialPos` so we can reset them automatically)
 const lootPods = [
-    { id: 'loot_1', pos: new Vec3(5,  0,  5),   state: 'idle', holder: null, value: 45,  tier: 'standard', displayName: 'Coolant cells' },
-    { id: 'loot_2', pos: new Vec3(-5, 3,  10),  state: 'idle', holder: null, value: 55,  tier: 'standard', displayName: 'Encrypted tablet' },
-    { id: 'loot_3', pos: new Vec3(0,  0,  73),  state: 'idle', holder: null, value: 70,  tier: 'secured',  displayName: 'Nav-core memory' },
-    { id: 'loot_4', pos: new Vec3(-74, -10, 73),state: 'idle', holder: null, value: 120, tier: 'vault',    displayName: 'Gravity-lab prototype' },
-    { id: 'loot_5', pos: new Vec3(0,  2,  40),  state: 'idle', holder: null, value: 65,  tier: 'secured',  displayName: 'Comms encryption key' },
+    { id: 'loot_1', initialPos: new Vec3(5,  0,  5),   pos: new Vec3(5,  0,  5),   state: 'idle', holder: null, value: 45,  tier: 'standard', displayName: 'Coolant cells' },
+    { id: 'loot_2', initialPos: new Vec3(-5, 3,  10),  pos: new Vec3(-5, 3,  10),  state: 'idle', holder: null, value: 55,  tier: 'standard', displayName: 'Encrypted tablet' },
+    { id: 'loot_3', initialPos: new Vec3(0,  0,  73),  pos: new Vec3(0,  0,  73),  state: 'idle', holder: null, value: 70,  tier: 'secured',  displayName: 'Nav-core memory' },
+    { id: 'loot_4', initialPos: new Vec3(-74, -10, 73),pos: new Vec3(-74, -10, 73),state: 'idle', holder: null, value: 120, tier: 'vault',    displayName: 'Gravity-lab prototype' },
+    { id: 'loot_5', initialPos: new Vec3(0,  2,  40),  pos: new Vec3(0,  2,  40),  state: 'idle', holder: null, value: 65,  tier: 'secured',  displayName: 'Comms encryption key' },
+    { id: 'loot_6', initialPos: new Vec3(0,  0,  140), pos: new Vec3(0,  0,  140), state: 'idle', holder: null, value: 150, tier: 'vault',    displayName: 'Deep-storage artefact' },
 ];
 
 // Doors in the station
@@ -215,6 +235,7 @@ const doors = [
     { id: 'door_1', pos: new Vec3(0, 0, 16),   state: 'closed', openTimer: 0 },
     { id: 'door_2', pos: new Vec3(0, 0, 57),   state: 'closed', openTimer: 0 },
     { id: 'door_3', pos: new Vec3(-58, 0, 73), state: 'closed', openTimer: 0 },
+    { id: 'door_4', pos: new Vec3(0, 0, 89),   state: 'closed', openTimer: 0 },
 ];
 
 // ============================= GUARDS ========================================
@@ -233,6 +254,7 @@ class ServerPlayer {
         this.inputQueue = [];         // unprocessed inputs
         this.lastInputSeq = 0;       // last processed input sequence
         this.lastPushTime = 0;       // cooldown tracker (server ms)
+        this.stabilizedMode = false; // "G" mode
 
         // Lag compensation: circular buffer of position snapshots
         this.positionHistory = [];    // { time, pos }
@@ -347,10 +369,17 @@ function stepPlayerPhysics(player, dt) {
         player.vel.addScaled(grav, dt);
         player.vel.scale(Math.pow(GRAV_ZONE_DAMP_PER_60, dt * 60));
     } else {
-        player.vel.scale(Math.pow(ZERO_G_DAMP_PER_60, dt * 60));
+        const damp = player.stabilizedMode ? 0.90 : ZERO_G_DAMP_PER_60;
+        player.vel.scale(Math.pow(damp, dt * 60));
     }
 
     applySoftBoundaryReturn(player, dt);
+    
+    // Strict clamp to absolutely prevent escaping the station geometry
+    const { min, max } = STATION_BOUNDS;
+    player.pos.x = Math.max(min.x, Math.min(max.x, player.pos.x));
+    player.pos.y = Math.max(min.y, Math.min(max.y, player.pos.y));
+    player.pos.z = Math.max(min.z, Math.min(max.z, player.pos.z));
 
     const spd = player.vel.length();
     if (spd > MAX_PLAYER_SPEED) {
@@ -513,7 +542,6 @@ function gameTick() {
     // --- Extraction win: active operative + cargo in bay + minimum value ---
     for (const [, player] of players) {
         if (player.gameStatus !== 'active') continue;
-        if (playersExtracted.has(player.id)) continue;
 
         const heldPods = lootPods.filter(pod => pod.holder === player.id);
         if (heldPods.length === 0) continue;
@@ -524,11 +552,11 @@ function gameTick() {
         if (player.pos.distanceTo(EXTRACT_CENTER) > EXTRACT_RADIUS) continue;
 
         const primary = heldPods[0];
-        playersExtracted.add(player.id);
-        player.gameStatus = 'extracted';
+        // Do NOT add to playersExtracted or set gameStatus = 'extracted'. 
+        // Let player remain active so they can keep playing and grab other loot pods.
 
         for (const pod of heldPods) {
-            pod.state = 'idle';
+            pod.state = 'extracted';
             pod.holder = null;
             pod.pos.copy(EXTRACT_CENTER).add(new Vec3(0, -1.8, 0));
         }
@@ -731,6 +759,9 @@ wss.on('connection', (ws) => {
                     camUp:     msg.camUp,
                     timestamp: msg.timestamp || getServerTime()
                 });
+                if (msg.stabilizedMode !== undefined) {
+                    player.stabilizedMode = msg.stabilizedMode;
+                }
             }
 
             if (msg.type === 'drop') {
@@ -743,15 +774,21 @@ wss.on('connection', (ws) => {
             }
 
             if (msg.type === 'reset_stuck') {
-                player.vel.set(0, 0, 0);
-                player.pos.copy(Vec3.from(SPAWN_POINTS[player.spawnIndex % SPAWN_POINTS.length]));
-                playersExtracted.delete(id);
-                player.gameStatus = 'active';
+                // Global Reset
+                playersExtracted.clear();
+                for (const [, p] of players) {
+                    p.vel.set(0, 0, 0);
+                    p.pos.copy(Vec3.from(SPAWN_POINTS[p.spawnIndex % SPAWN_POINTS.length]));
+                    p.gameStatus = 'active';
+                    p.inputQueue = [];
+                }
                 for (const pod of lootPods) {
-                    if (pod.holder === id) {
-                        pod.state = 'idle';
-                        pod.holder = null;
-                    }
+                    pod.state = 'idle';
+                    pod.holder = null;
+                    pod.pos.copy(pod.initialPos);
+                }
+                for (const door of doors) {
+                    door.state = 'closed';
                 }
             }
 

@@ -15,7 +15,7 @@
 class Minimap {
     constructor(options = {}) {
         this.size    = options.size    || 220;  // canvas pixel size
-        this.scale   = options.scale  || 1.8;   // world units per pixel
+        this.scale   = options.scale  || 2.2;   // world units per pixel
         this.margin  = options.margin || 15;
         this.opacity = options.opacity || 0.85;
 
@@ -65,11 +65,14 @@ class Minimap {
             { cx: 0,   cz: 73,  w: 34, d: 34, label: 'JUNCTION' },     // Junction
             { cx:-37,  cz: 73,  w: 44, d: 14, label: 'CORR-2' },       // Corridor 2
             { cx:-74,  cz: 73,  w: 34, d: 44, label: 'GRAV LAB' },     // Gravity Lab
+            { cx: 0,   cz: 105, w: 14, d: 34, label: 'CORR-3' },       // New Wing Corridor
+            { cx: 0,   cz: 135, w: 44, d: 34, label: 'DEEP VAULT' },   // Deep Vault
         ];
 
         // Gravity zones for overlay
         this.gravityZoneRects = [
-            { cx: -74, cz: 73, w: 28, d: 38 }
+            { cx: -74, cz: 73, w: 28, d: 38 },
+            { cx: 0, cz: 135, w: 38, d: 28 },
         ];
     }
 
@@ -244,10 +247,11 @@ class Minimap {
             ctx.fill();
 
             // ID label
-            ctx.fillStyle = color;
-            ctx.font = '8px monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText('P' + rp.id, sx, sy - 7);
+            // Omit name to reduce minimap clutter since we are zoomed further out now
+            // ctx.fillStyle = color;
+            // ctx.font = '8px monospace';
+            // ctx.textAlign = 'center';
+            // ctx.fillText('P' + rp.id, sx, sy - 7);
         });
 
         // ---- Guards (triangles) ----

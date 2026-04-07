@@ -265,6 +265,22 @@
             border: 1px solid #00cc99;
         }
         #phaseBadge.show { display: block; }
+        #gravityBadge {
+            position: fixed;
+            top: 85px;
+            right: 16px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            z-index: 45;
+            pointer-events: none;
+            background: rgba(30, 0, 80, 0.9);
+            color: #d47fff;
+            border: 1px solid #cc0099;
+            display: none;
+        }
+        #gravityBadge.show { display: block; }
         #missionBriefBar {
             position: fixed;
             top: 0;
@@ -342,6 +358,7 @@
 <div id="missionToast"></div>
 <div id="lootHud"></div>
 <div id="phaseBadge">EXTRACTED</div>
+<div id="gravityBadge">MODE: STABILIZED</div>
 <div id="caughtOverlay">
     <div class="caughtPanel">
         <h2>BUSTED</h2>
@@ -541,6 +558,7 @@
 
             this.collider = new SphereCollider(this.position, 1.0);
             this.lastPushTime = 0;
+            this.stabilizedMode = false;
         }
 
         /** Apply a raw input (used for local prediction AND reconciliation replay) */
@@ -586,9 +604,17 @@
                 this.velocity.addScaledVector(appliedGravity, dt);
                 this.velocity.multiplyScalar(Math.pow(gameTuning.gravDampingPer60, dt * 60));
             } else {
-                this.velocity.multiplyScalar(Math.pow(gameTuning.zeroGDampingPer60, dt * 60));
+                const damp = this.stabilizedMode ? 0.90 : gameTuning.zeroGDampingPer60;
+                this.velocity.multiplyScalar(Math.pow(damp, dt * 60));
             }
             applySoftStationBoundary(this.position, this.velocity, dt, stationBoundsData);
+            
+            // Strict clamp to mirror server limits and prevent prediction stutter
+            if (stationBoundsData.min && stationBoundsData.max) {
+                this.position.x = Math.max(stationBoundsData.min.x, Math.min(stationBoundsData.max.x, this.position.x));
+                this.position.y = Math.max(stationBoundsData.min.y, Math.min(stationBoundsData.max.y, this.position.y));
+                this.position.z = Math.max(stationBoundsData.min.z, Math.min(stationBoundsData.max.z, this.position.z));
+            }
             const spd = this.velocity.length();
             if (spd > gameTuning.maxSpeed) {
                 this.velocity.multiplyScalar(gameTuning.maxSpeed / spd);
@@ -718,26 +744,41 @@
     buildRoomHollow(0,0,37,10,10,40,['back','front']);
     addWall(-4.8,0,30,0.5,6,0.5,0x00ffff); addWall(4.8,0,44,0.5,6,0.5,0x00ffff);
 
-    buildRoomHollow(0,0,73,30,30,30,['back','left','right']);
+    buildRoomHollow(0,0,73,30,30,30,['back','left','front']);
     addWall(-10,0,57,10,30,2); addWall(10,0,57,10,30,2);
     addWall(0,10,57,10,10,2); addWall(0,-10,57,10,10,2);
-    addWall(16,0,83,2,30,10); addWall(16,0,63,2,30,10);
-    addWall(16,10,73,2,10,10); addWall(16,-10,73,2,10,10);
     addWall(-16,0,83,2,30,10); addWall(-16,0,63,2,30,10);
     addWall(-16,10,73,2,10,10); addWall(-16,-10,73,2,10,10);
     addWall(0,-14,73,4,1,4,0x0055ff);
 
-    buildRoomHollow(-37,0,73,40,10,10,['left','right']);
+    buildRoomHollow(-37,0,73,44,10,10,['left','right']);
     addWall(-37,4.8,73,20,0.5,2,0xffaa00);
 
     buildRoomHollow(-74,0,73,30,30,40,['right']);
-    addWall(-58,0,88,2,30,10); addWall(-58,0,58,2,30,10);
+    addWall(-58,0,83,2,30,10); addWall(-58,0,63,2,30,10);
     addWall(-58,10,73,2,10,10); addWall(-58,-10,73,2,10,10);
     addGravityZone(-74,0,73,28,28,38,0,-15,0);
+
+    // --- NEW WING ---
+    addWall(-10,0,89,10,30,2);
+    addWall(10,0,89,10,30,2);
+    addWall(0,10,89,10,10,2);
+    addWall(0,-10,89,10,10,2);
+
+    buildRoomHollow(0,0,105,10,10,30,['back','front']);
+
+    buildRoomHollow(0,0,135,40,20,30,['back','left']);
+    addWall(-20,0,125,2,20,10);
+    addWall(-20,0,145,2,20,10);
+    addWall(-20,10,135,2,10,10);
+    addWall(-20,-10,135,2,10,10);
+
+    addGravityZone(0,0,135,38,18,28,0,0,-15);
 
     createFloatingCrate(8,2,8); createFloatingCrate(-8,-5,-4);
     createFloatingCrate(0,-2,25); createFloatingCrate(0,2,45);
     createFloatingCrate(0,0,73); createFloatingCrate(-70,-12,73); createFloatingCrate(-78,-12,80);
+    createFloatingCrate(-12,5,140); createFloatingCrate(12,-5,130);
 
     // Starfield
     const starGeo = new THREE.BufferGeometry(); const starCount = 8000;
@@ -899,9 +940,11 @@
     const tutNextBtn = document.getElementById('tutNext');
     const tutSkipBtn = document.getElementById('tutSkip');
     const phaseBadgeEl = document.getElementById('phaseBadge');
+    const gravityBadgeEl = document.getElementById('gravityBadge');
 
     const TUTORIAL_LS_KEY = 'gravityHeist_tutorial_done_v2';
     let localGameStatus = 'active';
+    let localStabilizedMode = false;
     let minExtractCreditsClient = 32;
     let tutorialStepsCache = [];
     let tutorialStepIndex = 0;
@@ -1015,6 +1058,11 @@
         if (e.code === 'KeyR') {
             requestReset();
         }
+        if (e.code === 'KeyG') {
+            localStabilizedMode = !localStabilizedMode;
+            gravityBadgeEl.classList.toggle('show', localStabilizedMode);
+            localPlayer.stabilizedMode = localStabilizedMode;
+        }
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -1118,10 +1166,13 @@
         if (myState) {
             net.reconcile(myState, localPlayer, (input) => {
                 input._forceReplay = true;
+                localPlayer.stabilizedMode = input.stabilizedMode !== undefined ? input.stabilizedMode : localPlayer.stabilizedMode;
                 localPlayer.applyInput(input, 1/60);
                 localPlayer.update(1/60);
                 localPlayer.resolveCollisions();
             });
+            // restore local input toggle taking precedence after replay
+            localPlayer.stabilizedMode = localStabilizedMode;
         }
 
         // --- Interpolate remote players ---
@@ -1148,7 +1199,7 @@
                 const mesh = lootPodMeshes[obj.id];
                 if (mesh) {
                     mesh.position.lerp(new THREE.Vector3(obj.pos.x, obj.pos.y, obj.pos.z), 0.3);
-                    mesh.visible = obj.state !== 'held' || obj.holder === net.localId;
+                    mesh.visible = obj.state === 'idle' || (obj.state === 'held' && obj.holder === net.localId);
                     // Spin animation
                     mesh.rotation.y += 0.02;
                 }
@@ -1396,9 +1447,11 @@
 
         // --- Send input to server + local prediction ---
         const hasInput = (dx !== 0 || dy !== 0 || dz !== 0 || action);
-        if (hasInput || action) {
-            const input = net.sendInput(dx, dy, dz, action, camBasis);
+        if (hasInput || action || (localPlayer.stabilizedMode !== localStabilizedMode)) {
+            const input = net.sendInput(dx, dy, dz, action, camBasis, localStabilizedMode);
             if (input) {
+                input._forceReplay = true;
+                localPlayer.stabilizedMode = input.stabilizedMode;
                 // Local prediction: apply immediately
                 localPlayer.applyInput(input, dt);
             }

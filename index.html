@@ -14,7 +14,7 @@
             background-color: #000;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
-        canvas {
+        canvas:not(#minimap-canvas) {
             position: fixed;
             inset: 0;
             z-index: 0;
@@ -22,6 +22,16 @@
             max-width: 100vw;
             max-height: 100dvh;
             touch-action: none;
+        }
+        #minimap-canvas {
+            position: fixed !important;
+            bottom: 15px !important;
+            right: 15px !important;
+            top: auto !important;
+            left: auto !important;
+            inset: auto !important;
+            z-index: 1000;
+            pointer-events: none;
         }
         #ui {
             position: absolute;
@@ -433,7 +443,7 @@
         zeroGDampingPer60: 0.986,
         gravDampingPer60: 0.975,
     };
-    let stationBoundsData = { min: { x: -92, y: -18, z: -22 }, max: { x: 22, y: 18, z: 102 } };
+    let stationBoundsData = { min: { x: -92, y: -18, z: -22 }, max: { x: 42, y: 18, z: 152 } };
     let extractZoneData = { center: { x: 0, y: -6, z: 12 }, radius: 7 };
     let extractZoneGroup = null;
 
@@ -609,17 +619,12 @@
             }
             applySoftStationBoundary(this.position, this.velocity, dt, stationBoundsData);
             
-            // Strict clamp to mirror server limits and prevent prediction stutter
-            if (stationBoundsData.min && stationBoundsData.max) {
-                this.position.x = Math.max(stationBoundsData.min.x, Math.min(stationBoundsData.max.x, this.position.x));
-                this.position.y = Math.max(stationBoundsData.min.y, Math.min(stationBoundsData.max.y, this.position.y));
-                this.position.z = Math.max(stationBoundsData.min.z, Math.min(stationBoundsData.max.z, this.position.z));
-            }
             const spd = this.velocity.length();
             if (spd > gameTuning.maxSpeed) {
                 this.velocity.multiplyScalar(gameTuning.maxSpeed / spd);
             }
             this.position.addScaledVector(this.velocity, dt);
+
             this.collider.center.copy(this.position);
             this.mesh.position.copy(this.position);
 
@@ -754,10 +759,12 @@
     buildRoomHollow(-37,0,73,44,10,10,['left','right']);
     addWall(-37,4.8,73,20,0.5,2,0xffaa00);
 
-    buildRoomHollow(-74,0,73,30,30,40,['right']);
-    addWall(-58,0,83,2,30,10); addWall(-58,0,63,2,30,10);
-    addWall(-58,10,73,2,10,10); addWall(-58,-10,73,2,10,10);
-    addGravityZone(-74,0,73,28,28,38,0,-15,0);
+    buildRoomHollow(-74, 0, 73, 30, 30, 40, ['right']);
+    addWall(-58, 0, 85.5, 2, 30, 15);
+    addWall(-58, 0, 60.5, 2, 30, 15);
+    addWall(-58, 10, 73, 2, 10, 10);
+    addWall(-58, -10, 73, 2, 10, 10);
+    addGravityZone(-74, 0, 73, 28, 28, 38, 0, -8, 0);
 
     // --- NEW WING ---
     addWall(-10,0,89,10,30,2);
@@ -767,13 +774,9 @@
 
     buildRoomHollow(0,0,105,10,10,30,['back','front']);
 
-    buildRoomHollow(0,0,135,40,20,30,['back','left']);
-    addWall(-20,0,125,2,20,10);
-    addWall(-20,0,145,2,20,10);
-    addWall(-20,10,135,2,10,10);
-    addWall(-20,-10,135,2,10,10);
+    buildRoomHollow(0, 0, 135, 40, 20, 30, ['back']);
 
-    addGravityZone(0,0,135,38,18,28,0,0,-15);
+    addGravityZone(0, 0, 135, 38, 18, 28, 0, 0, -8);
 
     createFloatingCrate(8,2,8); createFloatingCrate(-8,-5,-4);
     createFloatingCrate(0,-2,25); createFloatingCrate(0,2,45);
@@ -1199,9 +1202,11 @@
                 const mesh = lootPodMeshes[obj.id];
                 if (mesh) {
                     mesh.position.lerp(new THREE.Vector3(obj.pos.x, obj.pos.y, obj.pos.z), 0.3);
+                    // Show pod if idle or held by local player; hide if held by other or extracted
                     mesh.visible = obj.state === 'idle' || (obj.state === 'held' && obj.holder === net.localId);
-                    // Spin animation
-                    mesh.rotation.y += 0.02;
+                    if (obj.state === 'extracted') mesh.visible = false;
+                    // Spin animation only when visible and idle
+                    if (mesh.visible && obj.state === 'idle') mesh.rotation.y += 0.02;
                 }
             }
             if (obj.type === 'door') {
@@ -1446,8 +1451,10 @@
         };
 
         // --- Send input to server + local prediction ---
-        const hasInput = (dx !== 0 || dy !== 0 || dz !== 0 || action);
-        if (hasInput || action || (localPlayer.stabilizedMode !== localStabilizedMode)) {
+        // Always send input every tick so server acks sequence numbers continuously,
+        // preventing reconciliation from replaying stale inputs.
+        const hasInput = (dx !== 0 || dy !== 0 || dz !== 0 || action != null);
+        if (hasInput || (localPlayer.stabilizedMode !== localStabilizedMode)) {
             const input = net.sendInput(dx, dy, dz, action, camBasis, localStabilizedMode);
             if (input) {
                 input._forceReplay = true;

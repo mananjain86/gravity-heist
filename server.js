@@ -180,8 +180,8 @@ buildRoomHollow(-37, 0, 73, 44, 10, 10, ['left','right']);
 addWall(-37, 4.8, 73, 20, 0.5, 2);
 
 buildRoomHollow(-74, 0, 73, 30, 30, 40, ['right']);
-addWall(-58, 0, 83, 2, 30, 10);
-addWall(-58, 0, 63, 2, 30, 10);
+addWall(-58, 0, 85.5, 2, 30, 15);
+addWall(-58, 0, 60.5, 2, 30, 15);
 addWall(-58, 10, 73, 2, 10, 10);
 addWall(-58, -10, 73, 2, 10, 10);
 
@@ -198,14 +198,10 @@ addWall(0, -10, 89, 10, 10, 2);
 buildRoomHollow(0, 0, 105, 10, 10, 30, ['back', 'front']);
 
 // New Deep Vault
-buildRoomHollow(0, 0, 135, 40, 20, 30, ['back', 'left']);
-addWall(-20, 0, 125, 2, 20, 10);
-addWall(-20, 0, 145, 2, 20, 10);
-addWall(-20, 10, 135, 2, 10, 10);
-addWall(-20, -10, 135, 2, 10, 10);
+buildRoomHollow(0, 0, 135, 40, 20, 30, ['back']);
 
-addGravityZone(-74, 0, 73, 28, 28, 38, 0, -15, 0);
-addGravityZone(0, 0, 135, 38, 18, 28, 0, 0, -15); // pulls towards back wall (-z)
+addGravityZone(-74, 0, 73, 28, 28, 38, 0, -8, 0);
+addGravityZone(0, 0, 135, 38, 18, 28, 0, 0, -8); // pulls towards back wall (-z)
 
 addCrate(8, 2, 8);
 addCrate(-8, -5, -4);
@@ -374,12 +370,6 @@ function stepPlayerPhysics(player, dt) {
     }
 
     applySoftBoundaryReturn(player, dt);
-    
-    // Strict clamp to absolutely prevent escaping the station geometry
-    const { min, max } = STATION_BOUNDS;
-    player.pos.x = Math.max(min.x, Math.min(max.x, player.pos.x));
-    player.pos.y = Math.max(min.y, Math.min(max.y, player.pos.y));
-    player.pos.z = Math.max(min.z, Math.min(max.z, player.pos.z));
 
     const spd = player.vel.length();
     if (spd > MAX_PLAYER_SPEED) {
@@ -774,21 +764,18 @@ wss.on('connection', (ws) => {
             }
 
             if (msg.type === 'reset_stuck') {
-                // Global Reset
-                playersExtracted.clear();
-                for (const [, p] of players) {
-                    p.vel.set(0, 0, 0);
-                    p.pos.copy(Vec3.from(SPAWN_POINTS[p.spawnIndex % SPAWN_POINTS.length]));
-                    p.gameStatus = 'active';
-                    p.inputQueue = [];
-                }
+                // Only reset the player who sent the request (not everyone)
+                player.vel.set(0, 0, 0);
+                player.pos.copy(Vec3.from(SPAWN_POINTS[player.spawnIndex % SPAWN_POINTS.length]));
+                player.gameStatus = 'active';
+                player.inputQueue = [];
+                // Drop any loot this player was holding
                 for (const pod of lootPods) {
-                    pod.state = 'idle';
-                    pod.holder = null;
-                    pod.pos.copy(pod.initialPos);
-                }
-                for (const door of doors) {
-                    door.state = 'closed';
+                    if (pod.holder === player.id) {
+                        pod.state = 'idle';
+                        pod.holder = null;
+                        pod.pos.copy(pod.initialPos);
+                    }
                 }
             }
 

@@ -123,14 +123,12 @@ class Minimap {
         const gridMaxZ = Math.ceil((pz + viewRange)  / gridSpacing) * gridSpacing;
 
         for (let gx = gridMinX; gx <= gridMaxX; gx += gridSpacing) {
-            const { sx: sx1 } = toScreen(gx, gridMinZ);
-            const { sx: sx2, sy: sy2 } = toScreen(gx, gridMaxZ);
-            ctx.beginPath(); ctx.moveTo(sx1, 0); ctx.lineTo(sx2, size); ctx.stroke();
+            const { sx } = toScreen(gx, pz);
+            ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, size); ctx.stroke();
         }
         for (let gz = gridMinZ; gz <= gridMaxZ; gz += gridSpacing) {
-            const { sy: sy1 } = toScreen(gridMinX, gz);
-            const { sy: sy2 } = toScreen(gridMaxX, gz);
-            ctx.beginPath(); ctx.moveTo(0, sy1); ctx.lineTo(size, sy2); ctx.stroke();
+            const { sy } = toScreen(px, gz);
+            ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(size, sy); ctx.stroke();
         }
 
         // ---- Station rooms (outlines) ----
@@ -213,6 +211,7 @@ class Minimap {
             return this.colors.lootPod;
         };
         for (const pod of lootPods) {
+            if (pod.state === 'extracted') continue;  // don't show extracted pods
             const { sx, sy } = toScreen(pod.pos.x, pod.pos.z);
             const isHeld = pod.state === 'held';
             const baseCol = isHeld ? this.colors.lootHeld : tierFill(pod.tier);

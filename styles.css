@@ -1,0 +1,204 @@
+:root {
+    --bg: #F0E6D3;
+    --ink: #1A1A2E;
+    --teal: #00E5C8;
+    --gold: #FFB800;
+    --coral: #FF4757;
+    --violet: #7C3AED;
+    --panel: rgba(255, 248, 240, 0.93);
+    --border: 2.5px solid #1A1A2E;
+    --shadow: 3px 3px 0px #1A1A2E;
+    --radius: 10px;
+}
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Chakra Petch', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+}
+canvas { display: block; position: fixed; inset: 0; z-index: 0; }
+
+/* ---- SCREENS ---- */
+.screen {
+    position: fixed; inset: 0; z-index: 500;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(240, 230, 211, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+.screen.active { display: flex; }
+
+#title-screen .game-title {
+    font-family: 'Bungee Shade', cursive;
+    font-size: clamp(2.5rem, 7vw, 5.5rem);
+    color: var(--teal);
+    text-shadow: 3px 3px 0px var(--ink);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    animation: titlePulse 2.5s ease-in-out infinite;
+}
+@keyframes titlePulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+}
+#title-screen .subtitle {
+    font-size: 1.15rem; font-weight: 600;
+    color: var(--ink); opacity: 0.7;
+    margin-bottom: 36px; text-align: center;
+    max-width: 400px; padding: 0 20px;
+}
+#title-screen .high-info {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem; color: var(--violet);
+    margin-top: 18px; opacity: 0.8;
+}
+
+/* ---- BUTTONS ---- */
+.neo-btn {
+    display: inline-block;
+    padding: 14px 36px;
+    font-family: 'Chakra Petch', sans-serif;
+    font-size: 1.1rem; font-weight: 700;
+    color: var(--ink);
+    background: var(--teal);
+    border: var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.08s, box-shadow 0.08s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.neo-btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0px var(--ink); }
+.neo-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px var(--ink); }
+.neo-btn.danger { background: var(--coral); color: #fff; }
+.neo-btn.gold { background: var(--gold); }
+
+/* ---- LEVEL INTRO ---- */
+#level-intro {
+    background: rgba(26, 26, 46, 0.92);
+    color: #fff;
+}
+#level-intro .lvl-num {
+    font-family: 'Bungee Shade', cursive;
+    font-size: clamp(3rem, 10vw, 7rem);
+    color: var(--teal);
+    text-shadow: 3px 3px 0px rgba(0,0,0,0.4);
+}
+#level-intro .lvl-name {
+    font-size: 1.5rem; font-weight: 700;
+    margin-top: 8px; color: var(--gold);
+    text-transform: uppercase; letter-spacing: 3px;
+}
+
+/* ---- LEVEL COMPLETE ---- */
+#level-complete .stars {
+    font-size: 3.5rem; margin: 16px 0;
+    filter: drop-shadow(2px 2px 0px var(--ink));
+}
+#level-complete .stars span {
+    display: inline-block;
+    animation: starPop 0.4s ease backwards;
+}
+#level-complete .stars span:nth-child(2) { animation-delay: 0.15s; }
+#level-complete .stars span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes starPop {
+    0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+#level-complete .score-line {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem; margin: 6px 0;
+}
+.complete-title {
+    font-family: 'Bungee Shade', cursive;
+    font-size: 2.2rem; color: var(--teal);
+    text-shadow: 2px 2px 0px var(--ink);
+    margin-bottom: 8px;
+}
+
+/* ---- GAME OVER ---- */
+#game-over .go-title {
+    font-family: 'Bungee Shade', cursive;
+    font-size: 2.8rem; color: var(--coral);
+    text-shadow: 3px 3px 0px var(--ink);
+    margin-bottom: 10px;
+}
+#game-over .go-sub {
+    font-size: 1.1rem; font-weight: 600;
+    margin-bottom: 28px; opacity: 0.7;
+}
+
+/* ---- HUD ---- */
+#hud {
+    position: fixed; z-index: 100;
+    top: 0; left: 0; right: 0;
+    display: none;
+    padding: 12px 18px;
+    pointer-events: none;
+}
+#hud.active { display: flex; justify-content: space-between; align-items: flex-start; }
+.hud-panel {
+    background: var(--panel);
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    box-shadow: 2px 2px 0px rgba(26,26,46,0.45);
+    padding: 6px 14px;
+    font-weight: 700; font-size: 0.95rem;
+}
+.hud-left { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.hud-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#hud-lives { color: var(--coral); font-size: 1.2rem; letter-spacing: 2px; }
+#hud-crystals { color: var(--gold); }
+#hud-score { font-family: 'Share Tech Mono', monospace; color: var(--violet); }
+#hud-level { color: var(--teal); text-transform: uppercase; letter-spacing: 1px; }
+
+/* ---- GRAVITY INDICATOR ---- */
+#grav-indicator {
+    position: fixed; bottom: 18px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 100; pointer-events: none;
+    transition: transform 0.3s cubic-bezier(.4,2,.6,1);
+    display: none;
+}
+#grav-indicator.active { display: block; }
+#grav-indicator svg { width: 36px; height: 36px; }
+#grav-indicator.flipped { transform: translateX(-50%) rotate(180deg); }
+
+/* ---- TUTORIAL HINT ---- */
+#tutorial-hint {
+    position: fixed; bottom: 70px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 120; pointer-events: none;
+    text-align: center;
+    background: var(--panel);
+    border: var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 10px 24px;
+    font-weight: 700; font-size: 1rem;
+    max-width: 420px;
+    opacity: 0; transition: opacity 0.4s;
+    white-space: pre-line;
+}
+#tutorial-hint.show { opacity: 1; }
+
+/* ---- FLOATING TEXT ---- */
+.float-text {
+    position: fixed; z-index: 110;
+    pointer-events: none;
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 700; font-size: 1.4rem;
+    text-shadow: 2px 2px 0px rgba(26,26,46,0.4);
+}
+
+/* ---- DAMAGE FLASH ---- */
+#damage-flash {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(255, 71, 87, 0.35);
+    pointer-events: none;
+    opacity: 0; transition: opacity 0.12s;
+}
+#damage-flash.show { opacity: 1; }

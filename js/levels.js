@@ -24,36 +24,48 @@ const LEVEL_THEMES = [
 ];
 
 // ---- 8 HAND-CRAFTED LEVELS ----
+// z coordinates spread objects across platform depth for 3D dodging
+// walls[] = box obstacles {x, y, z, w, h, d} that force lateral movement
 const LEVELS = [
-    { // Level 1: First Steps — learn movement + first flip, with a hazard
+    { // Level 1: First Steps — learn 3D movement + gravity flip
         name: "First Steps",
         platforms: [
             {x:-8,y:0.5,w:18,h:1},
             {x:12,y:0.5,w:14,h:1},
             {x:3,y:15.5,w:12,h:1},
         ],
-        crystals: [{x:-12,y:2.5},{x:-4,y:2.5},{x:3,y:13.5},{x:8,y:2.5},{x:16,y:2.5}],
-        spikes: [{x:3,y:5}],
+        crystals: [
+            {x:-12,y:2.5,z:-2},{x:-4,y:2.5,z:2},{x:3,y:13.5,z:0},
+            {x:8,y:2.5,z:-1},{x:16,y:2.5,z:1},
+        ],
+        spikes: [{x:3,y:5,z:0}],
+        walls: [],
         movingPlatforms: [], lasers: [],
-        portal: {x:17, y:2.2},
-        spawn: {x:-15, y:2},
-        tutorial: "← → or A D to move · SPACE to flip gravity\nCollect all ◆ crystals, dodge ◇ hazards!",
+        portal: {x:17, y:2.2, z:0},
+        spawn: {x:-15, y:2, z:0},
+        tutorial: "WASD / Arrows to move · SPACE to flip gravity\nDrag mouse to orbit camera · Scroll to zoom",
     },
-    { // Level 2: Vertigo — multiple flips, spikes in transition zones
+    { // Level 2: Vertigo — first wall obstacle, z-spread hazards
         name: "Vertigo",
         platforms: [
             {x:-12,y:0.5,w:14,h:1},
             {x:0,y:15.5,w:14,h:1},
             {x:12,y:0.5,w:14,h:1},
         ],
-        crystals: [{x:-14,y:2.5},{x:-8,y:2.5},{x:-3,y:13.5},{x:4,y:13.5},{x:10,y:2.5},{x:16,y:2.5}],
-        spikes: [{x:-3,y:6},{x:-1,y:10},{x:4,y:5},{x:6,y:11}],
+        crystals: [
+            {x:-14,y:2.5,z:-2},{x:-8,y:2.5,z:3},{x:-3,y:13.5,z:-1},
+            {x:4,y:13.5,z:2},{x:10,y:2.5,z:-3},{x:16,y:2.5,z:1},
+        ],
+        spikes: [{x:-3,y:6,z:1},{x:-1,y:10,z:-2},{x:4,y:5,z:2},{x:6,y:11,z:-1}],
+        walls: [
+            {x:-8,y:1.5,z:0,w:1,h:2,d:6},
+        ],
         movingPlatforms: [], lasers: [],
-        portal: {x:17, y:2.2},
-        spawn: {x:-17, y:2},
-        tutorial: "Flip at the platform edges!\nWatch out for hazards mid-air.",
+        portal: {x:17, y:2.2, z:0},
+        spawn: {x:-17, y:2, z:0},
+        tutorial: "Strafe around wall obstacles!\nCollect crystals at different depths.",
     },
-    { // Level 3: Stepping Stones — 5-platform zigzag with hazards
+    { // Level 3: Stepping Stones — walls + z-spread hazards
         name: "Stepping Stones",
         platforms: [
             {x:-14,y:0.5,w:14,h:1},
@@ -62,48 +74,80 @@ const LEVELS = [
             {x:23,y:15.5,w:14,h:1},
             {x:34,y:0.5,w:10,h:1},
         ],
-        crystals: [{x:-14,y:2.5},{x:-1,y:13.5},{x:11,y:2.5},{x:23,y:13.5},{x:34,y:2.5},{x:4,y:13.5}],
-        spikes: [{x:-5,y:6},{x:-3,y:11},{x:3,y:4},{x:8,y:10},{x:15,y:5},{x:19,y:12},{x:27,y:6},{x:31,y:10}],
+        crystals: [
+            {x:-14,y:2.5,z:3},{x:-1,y:13.5,z:-2},{x:11,y:2.5,z:0},
+            {x:23,y:13.5,z:2},{x:34,y:2.5,z:-3},{x:4,y:13.5,z:1},
+        ],
+        spikes: [
+            {x:-5,y:6,z:2},{x:-3,y:11,z:-1},{x:3,y:4,z:-2},{x:8,y:10,z:1},
+            {x:15,y:5,z:3},{x:19,y:12,z:-2},{x:27,y:6,z:0},{x:31,y:10,z:-3},
+        ],
+        walls: [
+            {x:-5,y:1.5,z:-2,w:1.2,h:2,d:4},
+            {x:15,y:1.5,z:2,w:1.2,h:2,d:4},
+        ],
         movingPlatforms: [], lasers: [],
-        portal: {x:37, y:2.2},
-        spawn: {x:-19, y:2},
+        portal: {x:37, y:2.2, z:0},
+        spawn: {x:-19, y:2, z:0},
     },
-    { // Level 4: Hazard Zone — ceiling bridge packed with dangers
+    { // Level 4: Hazard Zone — dense walls + laser
         name: "Hazard Zone",
         platforms: [
             {x:-14,y:0.5,w:14,h:1},
             {x:2,y:15.5,w:22,h:1},
             {x:18,y:0.5,w:14,h:1},
         ],
-        crystals: [{x:-14,y:2.5},{x:-5,y:13.5},{x:3,y:13.5},{x:10,y:13.5},{x:18,y:2.5},{x:23,y:2.5}],
-        spikes: [{x:-5,y:5},{x:-3,y:10},{x:0,y:7},{x:5,y:5},{x:7,y:11},{x:10,y:8},{x:13,y:5},{x:15,y:10}],
+        crystals: [
+            {x:-14,y:2.5,z:-2},{x:-5,y:13.5,z:3},{x:3,y:13.5,z:-1},
+            {x:10,y:13.5,z:2},{x:18,y:2.5,z:-3},{x:23,y:2.5,z:1},
+        ],
+        spikes: [
+            {x:-5,y:5,z:1},{x:-3,y:10,z:-2},{x:0,y:7,z:3},{x:5,y:5,z:-1},
+            {x:7,y:11,z:2},{x:10,y:8,z:-3},{x:13,y:5,z:0},{x:15,y:10,z:1},
+        ],
+        walls: [
+            {x:-10,y:1.5,z:0,w:1.2,h:2,d:5},
+            {x:5,y:14.5,z:-2,w:1.2,h:2,d:4},
+            {x:22,y:1.5,z:2,w:1.2,h:2,d:5},
+        ],
         movingPlatforms: [],
         lasers: [
             {x:2,y1:0,y2:ROOM_H,on:1.8,off:1.6,phase:0},
         ],
-        portal: {x:23, y:2.2},
-        spawn: {x:-19, y:2},
-        tutorial: "Watch the laser flicker!\nPass through when it's off.",
+        portal: {x:23, y:2.2, z:0},
+        spawn: {x:-19, y:2, z:0},
+        tutorial: "Watch the laser flicker!\nStrafe around the dark walls.",
     },
-    { // Level 5: Moving Day — elevators + hazards
+    { // Level 5: Moving Day — elevators + 3D hazards
         name: "Moving Day",
         platforms: [
             {x:-14,y:0.5,w:14,h:1},
             {x:3,y:15.5,w:20,h:1},
             {x:22,y:0.5,w:14,h:1},
         ],
-        crystals: [{x:-14,y:2.5},{x:-4,y:8},{x:3,y:13.5},{x:10,y:13.5},{x:22,y:2.5},{x:27,y:2.5}],
-        spikes: [{x:-2,y:4},{x:1,y:11},{x:7,y:6},{x:16,y:10},{x:18,y:5}],
+        crystals: [
+            {x:-14,y:2.5,z:2},{x:-4,y:8,z:-1},{x:3,y:13.5,z:3},
+            {x:10,y:13.5,z:-2},{x:22,y:2.5,z:0},{x:27,y:2.5,z:-3},
+        ],
+        spikes: [
+            {x:-2,y:4,z:2},{x:1,y:11,z:-1},{x:7,y:6,z:-3},
+            {x:16,y:10,z:2},{x:18,y:5,z:0},
+        ],
+        walls: [
+            {x:0,y:14.5,z:0,w:1.5,h:2,d:5},
+            {x:8,y:14.5,z:-2,w:1.2,h:2,d:4},
+            {x:25,y:1.5,z:1,w:1.2,h:2,d:5},
+        ],
         movingPlatforms: [
             {x:-5,y:8,w:7,h:1,axis:'y',amp:7,spd:0.55},
             {x:14,y:8,w:7,h:1,axis:'y',amp:7,spd:0.5},
         ],
         lasers: [],
-        portal: {x:27, y:2.2},
-        spawn: {x:-19, y:2},
-        tutorial: "Ride the moving platforms!\nStep on when they reach your level.",
+        portal: {x:27, y:2.2, z:0},
+        spawn: {x:-19, y:2, z:0},
+        tutorial: "Ride the elevators!\nStrafe around obstacles on platforms.",
     },
-    { // Level 6: Light Show — lasers + spikes at every transition
+    { // Level 6: Light Show — lasers + walls at transitions
         name: "Light Show",
         platforms: [
             {x:-14,y:0.5,w:14,h:1},
@@ -112,39 +156,61 @@ const LEVELS = [
             {x:24,y:15.5,w:14,h:1},
             {x:34,y:0.5,w:10,h:1},
         ],
-        crystals: [{x:-14,y:2.5},{x:-3,y:13.5},{x:5,y:13.5},{x:13,y:2.5},{x:24,y:13.5},{x:34,y:2.5}],
-        spikes: [{x:-5,y:6},{x:3,y:4},{x:10,y:11},{x:17,y:6},{x:22,y:10},{x:28,y:5},{x:31,y:11}],
+        crystals: [
+            {x:-14,y:2.5,z:3},{x:-3,y:13.5,z:-2},{x:5,y:13.5,z:1},
+            {x:13,y:2.5,z:-3},{x:24,y:13.5,z:2},{x:34,y:2.5,z:0},
+        ],
+        spikes: [
+            {x:-5,y:6,z:-1},{x:3,y:4,z:2},{x:10,y:11,z:-3},{x:17,y:6,z:1},
+            {x:22,y:10,z:-2},{x:28,y:5,z:3},{x:31,y:11,z:0},
+        ],
+        walls: [
+            {x:-8,y:1.5,z:2,w:1.2,h:2,d:4},
+            {x:4,y:14.5,z:-1,w:1.5,h:2,d:5},
+            {x:16,y:1.5,z:0,w:1.2,h:2,d:6},
+            {x:30,y:14.5,z:-2,w:1.2,h:2,d:4},
+        ],
         movingPlatforms: [],
         lasers: [
             {x:-4,y1:0,y2:ROOM_H,on:1.5,off:1.3,phase:0},
             {x:10,y1:0,y2:ROOM_H,on:1.3,off:1.5,phase:0.6},
             {x:28,y1:0,y2:ROOM_H,on:1.4,off:1.2,phase:1.2},
         ],
-        portal: {x:37, y:2.2},
-        spawn: {x:-19, y:2},
-        tutorial: "Lasers toggle on and off.\nWatch for the flicker warning!",
+        portal: {x:37, y:2.2, z:0},
+        spawn: {x:-19, y:2, z:0},
+        tutorial: "Lasers toggle on and off.\nDodge walls while timing laser gaps!",
     },
-    { // Level 7: Double Trouble — spikes on both surfaces, tight windows
+    { // Level 7: Double Trouble — walls create maze on floor+ceiling
         name: "Double Trouble",
         platforms: [
             {x:0,y:0.5,w:60,h:1},
             {x:0,y:15.5,w:60,h:1},
         ],
-        crystals: [{x:-24,y:2.5},{x:-6,y:13.5},{x:3,y:2.5},{x:13,y:13.5},{x:22,y:2.5},{x:-17,y:13.5},{x:26,y:13.5}],
+        crystals: [
+            {x:-24,y:2.5,z:3},{x:-6,y:13.5,z:-2},{x:3,y:2.5,z:-3},
+            {x:13,y:13.5,z:2},{x:22,y:2.5,z:0},{x:-17,y:13.5,z:1},{x:26,y:13.5,z:-1},
+        ],
         spikes: [
-            {x:-16,y:2.5},{x:-14,y:2.5},{x:-12,y:2.5},{x:-10,y:2.5},
-            {x:-4,y:13.5},{x:-2,y:13.5},{x:0,y:13.5},
-            {x:6,y:2.5},{x:8,y:2.5},{x:10,y:2.5},{x:12,y:2.5},
-            {x:16,y:13.5},{x:18,y:13.5},{x:20,y:13.5},
+            {x:-16,y:2.5,z:-2},{x:-14,y:2.5,z:2},{x:-12,y:2.5,z:0},{x:-10,y:2.5,z:-3},
+            {x:-4,y:13.5,z:1},{x:-2,y:13.5,z:-2},{x:0,y:13.5,z:3},
+            {x:6,y:2.5,z:2},{x:8,y:2.5,z:-1},{x:10,y:2.5,z:-3},{x:12,y:2.5,z:1},
+            {x:16,y:13.5,z:-2},{x:18,y:13.5,z:2},{x:20,y:13.5,z:0},
+        ],
+        walls: [
+            {x:-20,y:1.5,z:0,w:1.5,h:2,d:6},
+            {x:-8,y:14.5,z:-2,w:1.2,h:2,d:4},
+            {x:5,y:1.5,z:2,w:1.5,h:2,d:5},
+            {x:15,y:14.5,z:0,w:1.2,h:2,d:6},
+            {x:24,y:1.5,z:-3,w:1.2,h:2,d:3},
         ],
         movingPlatforms: [],
         lasers: [
             {x:-8,y1:0,y2:ROOM_H,on:1.3,off:1.5,phase:0},
         ],
-        portal: {x:27, y:2.2},
-        spawn: {x:-27, y:2},
+        portal: {x:27, y:2.2, z:0},
+        spawn: {x:-27, y:2, z:0},
     },
-    { // Level 8: The Gauntlet — everything at once, relentless
+    { // Level 8: The Gauntlet — everything combined
         name: "The Gauntlet",
         platforms: [
             {x:-14,y:0.5,w:14,h:1},
@@ -153,10 +219,22 @@ const LEVELS = [
             {x:27,y:15.5,w:18,h:1},
             {x:38,y:0.5,w:10,h:1},
         ],
-        crystals: [{x:-14,y:2.5},{x:-4,y:13.5},{x:6,y:13.5},{x:14,y:2.5},{x:27,y:13.5},{x:38,y:2.5},{x:20,y:13.5}],
+        crystals: [
+            {x:-14,y:2.5,z:3},{x:-4,y:13.5,z:-2},{x:6,y:13.5,z:1},
+            {x:14,y:2.5,z:-3},{x:27,y:13.5,z:2},{x:38,y:2.5,z:0},{x:20,y:13.5,z:-1},
+        ],
         spikes: [
-            {x:-5,y:5},{x:-3,y:11},{x:2,y:6},{x:4,y:12},{x:9,y:4},{x:12,y:10},
-            {x:20,y:8},{x:24,y:6},{x:28,y:4},{x:30,y:10},{x:35,y:7},{x:37,y:11},
+            {x:-5,y:5,z:2},{x:-3,y:11,z:-1},{x:2,y:6,z:-3},{x:4,y:12,z:1},
+            {x:9,y:4,z:3},{x:12,y:10,z:-2},{x:20,y:8,z:0},{x:24,y:6,z:2},
+            {x:28,y:4,z:-3},{x:30,y:10,z:1},{x:35,y:7,z:-2},{x:37,y:11,z:3},
+        ],
+        walls: [
+            {x:-10,y:1.5,z:-2,w:1.5,h:2,d:4},
+            {x:-2,y:14.5,z:2,w:1.2,h:2,d:5},
+            {x:8,y:14.5,z:-1,w:1.5,h:2,d:4},
+            {x:18,y:1.5,z:0,w:1.2,h:2,d:6},
+            {x:30,y:14.5,z:-2,w:1.2,h:2,d:4},
+            {x:36,y:1.5,z:2,w:1.5,h:2,d:5},
         ],
         movingPlatforms: [
             {x:22,y:8,w:6,h:1,axis:'y',amp:6,spd:0.7},
@@ -166,8 +244,8 @@ const LEVELS = [
             {x:10,y1:0,y2:ROOM_H,on:1.2,off:1.0,phase:0.5},
             {x:32,y1:0,y2:ROOM_H,on:1.0,off:1.2,phase:1.0},
         ],
-        portal: {x:41, y:2.2},
-        spawn: {x:-19, y:2},
+        portal: {x:41, y:2.2, z:0},
+        spawn: {x:-19, y:2, z:0},
     },
 ];
 
@@ -183,6 +261,7 @@ function generateLevel(levelNum) {
     const platforms = [];
     const crystals = [];
     const spikes = [];
+    const walls = [];
     const movingPlatforms = [];
     const lasers = [];
 
@@ -206,6 +285,20 @@ function generateLevel(levelNum) {
             movingPlatforms.push({ x: newX, y: 8, w: w, h: 1, axis: 'y', amp: 6, spd: 0.4 + rng() * 0.6 });
         } else {
             platforms.push({ x: newX, y, w, h: 1 });
+
+            // Add wall obstacles on wider platforms
+            if (w > 7 && rng() < 0.3 + diff * 0.4) {
+                const wallZ = (rng() - 0.5) * 6;
+                const wallY = y < 8 ? y + 1 : y - 1;
+                walls.push({
+                    x: newX + (rng() - 0.5) * (w * 0.4),
+                    y: wallY,
+                    z: wallZ,
+                    w: 1 + rng() * 0.5,
+                    h: 1.5 + rng() * 1,
+                    d: 3 + rng() * 3,
+                });
+            }
         }
         prevRightEdge = newX + w / 2;
     }
@@ -224,7 +317,7 @@ function generateLevel(levelNum) {
     platforms.push({ x: endX, y: 0.5, w: endW, h: 1 });
     const portalX = endX + 3;
 
-    // Crystals on platforms
+    // Crystals on platforms — spread across Z
     const allPlats = [...platforms, ...movingPlatforms];
     const numCrystals = Math.min(3 + Math.floor(diff * 5 + rng() * 2), allPlats.length);
     const used = new Set();
@@ -235,15 +328,20 @@ function generateLevel(levelNum) {
         used.add(pi);
         const p = allPlats[pi];
         const cy = p.y < 8 ? p.y + 2 : p.y - 2;
-        crystals.push({ x: p.x + (rng() - 0.5) * (p.w * 0.3), y: cy });
+        crystals.push({
+            x: p.x + (rng() - 0.5) * (p.w * 0.3),
+            y: cy,
+            z: (rng() - 0.5) * 6,
+        });
     }
 
-    // Spikes
+    // Spikes — spread across Z
     const numSpikes = Math.floor(2 + diff * 8 + rng() * 3);
     for (let i = 0; i < numSpikes; i++) {
         spikes.push({
             x: startX + 10 + rng() * (portalX - startX - 15),
             y: 3 + rng() * (ROOM_H - 6),
+            z: (rng() - 0.5) * 6,
         });
     }
 
@@ -263,9 +361,9 @@ function generateLevel(levelNum) {
 
     return {
         name,
-        platforms, crystals, spikes, movingPlatforms, lasers,
-        portal: { x: portalX, y: 2.2 },
-        spawn: { x: startX, y: 2 },
+        platforms, crystals, spikes, walls, movingPlatforms, lasers,
+        portal: { x: portalX, y: 2.2, z: 0 },
+        spawn: { x: startX, y: 2, z: 0 },
     };
 }
 

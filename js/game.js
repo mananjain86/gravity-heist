@@ -22,11 +22,10 @@ if (playerInfo.color) {
 }
 
 // ---- Physics Constants ----
-const PLAT_DEPTH = 10;
+const PLAT_DEPTH = 6;
 const P_RADIUS = 0.45;
 const GRAVITY = 32;
 const MOVE_SPEED = 9;
-const STRAFE_SPEED = 7;
 const ACCEL = 50;
 const DECEL = 25;
 const FLIP_COOLDOWN = 0.28;
@@ -35,14 +34,11 @@ const HAZARD_R = 0.75;
 const PORTAL_R = 1.8;
 const DEATH_Y_MIN = -3;
 const DEATH_Y_MAX = ROOM_H + 3;
-const DEATH_Z_MAX = PLAT_DEPTH / 2 + 4;
 const FIXED_DT = 1 / 60;
-const WALL_COLOR = 0x2D3436;
 
 // ---- Player State ----
 const player = {
-    x: 0, y: 5, z: 0,
-    vx: 0, vy: 0, vz: 0,
+    x: 0, y: 5, vx: 0, vy: 0,
     gravDir: -1,
     grounded: false,
     flipCooldown: 0,
@@ -67,7 +63,6 @@ let startPortalCooldown = 0;
 let lvlMovingPlats = [];
 let lvlLasers = [];
 let lvlPlatAABBs = [];
-let lvlWalls = [];
 let score = 0;
 let levelStartTime = 0;
 let collectedCount = 0;
@@ -134,8 +129,8 @@ function updateHUD() {
 }
 
 // ---- Floating Score Text ----
-function floatText(text, worldX, worldY, worldZ, color) {
-    const v = new THREE.Vector3(worldX, worldY, worldZ).project(camera);
+function floatText(text, worldX, worldY, color) {
+    const v = new THREE.Vector3(worldX, worldY, 0).project(camera);
     const x = (v.x * 0.5 + 0.5) * innerWidth;
     const y = (-v.y * 0.5 + 0.5) * innerHeight;
     const div = document.createElement('div');
@@ -164,84 +159,23 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-// ---- Orbit Camera State ----
-let camTheta = 0;           // horizontal orbit angle (0 = behind player looking +X)
-let camPhi = 0.45;          // vertical angle above horizontal (rad), clamped
-let camDist = 20;           // distance from player
-let isDragging = false;
-let lastMouseX = 0, lastMouseY = 0;
-
-renderer.domElement.addEventListener('mousedown', e => {
-    isDragging = true;
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
-    renderer.domElement.style.cursor = 'grabbing';
-});
-window.addEventListener('mouseup', () => {
-    isDragging = false;
-    renderer.domElement.style.cursor = 'grab';
-});
-window.addEventListener('mousemove', e => {
-    if (!isDragging) return;
-    const dx = e.clientX - lastMouseX;
-    const dy = e.clientY - lastMouseY;
-    camTheta -= dx * 0.006;
-    camPhi = Math.max(0.05, Math.min(1.35, camPhi + dy * 0.005));
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
-});
-renderer.domElement.addEventListener('wheel', e => {
-    camDist = Math.max(8, Math.min(40, camDist + e.deltaY * 0.02));
-    e.preventDefault();
-}, { passive: false });
-// Touch orbit support
-let touchStartX = 0, touchStartY = 0, isTouching = false;
-renderer.domElement.addEventListener('touchstart', e => {
-    if (e.touches.length === 1) {
-        isTouching = true;
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-    }
-}, { passive: true });
-renderer.domElement.addEventListener('touchmove', e => {
-    if (!isTouching || e.touches.length !== 1) return;
-    const dx = e.touches[0].clientX - touchStartX;
-    const dy = e.touches[0].clientY - touchStartY;
-    camTheta -= dx * 0.008;
-    camPhi = Math.max(0.05, Math.min(1.35, camPhi + dy * 0.006));
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-}, { passive: true });
-renderer.domElement.addEventListener('touchend', () => { isTouching = false; }, { passive: true });
-renderer.domElement.style.cursor = 'grab';
-
-// ====================================================================
-// 3D COLLISION — Sphere vs Axis-Aligned Bounding Box
-// ====================================================================
-function resolveSphereAABB(px, py, pz, pr, cx, cy, cz, hw, hh, hd) {
+// ---- Collision Detection ----
+function resolveCircleAABB(px, py, pr, cx, cy, hw, hh) {
     const closestX = Math.max(cx - hw, Math.min(px, cx + hw));
     const closestY = Math.max(cy - hh, Math.min(py, cy + hh));
-    const closestZ = Math.max(cz - hd, Math.min(pz, cz + hd));
-    const dx = px - closestX, dy = py - closestY, dz = pz - closestZ;
-    const distSq = dx * dx + dy * dy + dz * dz;
+    const dx = px - closestX, dy = py - closestY;
+    const distSq = dx * dx + dy * dy;
     if (distSq >= pr * pr) return null;
     const dist = Math.sqrt(distSq);
     if (dist < 0.0001) {
-        // Player center is inside the box — push out via shortest axis
         const l = px - (cx - hw), r = (cx + hw) - px;
         const b = py - (cy - hh), t = (cy + hh) - py;
-        const back = pz - (cz - hd), front = (cz + hd) - pz;
-        const m = Math.min(l, r, b, t, back, front);
-        let nx = 0, ny = 0, nz = 0;
-        if (m === l) nx = -1;
-        else if (m === r) nx = 1;
-        else if (m === b) ny = -1;
-        else if (m === t) ny = 1;
-        else if (m === back) nz = -1;
-        else nz = 1;
-        return { nx, ny, nz, pen: m + pr };
+        const m = Math.min(l, r, b, t);
+        let nx = 0, ny = 0;
+        if (m === l) nx = -1; else if (m === r) nx = 1; else if (m === b) ny = -1; else ny = 1;
+        return { nx, ny, pen: m + pr };
     }
-    return { nx: dx / dist, ny: dy / dist, nz: dz / dist, pen: pr - dist };
+    return { nx: dx / dist, ny: dy / dist, pen: pr - dist };
 }
 
 // ====================================================================
@@ -262,7 +196,6 @@ function disposeLevel() {
     lvlVibeJamPortals = []; lvlStartPortal = null;
     document.querySelectorAll('.portal-label').forEach(el => el.remove());
     lvlMovingPlats = []; lvlLasers = []; lvlPlatAABBs = [];
-    lvlMovingPlats = []; lvlLasers = []; lvlPlatAABBs = []; lvlWalls = [];
 }
 
 function buildLevel(n) {
@@ -285,19 +218,9 @@ function buildLevel(n) {
         const topStripe = new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.1, 0.08, PLAT_DEPTH - 0.1), platTopMat.clone());
         topStripe.position.y = p.h / 2 + 0.04;
         g.add(topStripe);
-
-        // Edge lines for depth visibility
-        const edgeMat = new THREE.MeshStandardMaterial({ color: theme.accent, emissive: theme.accent, emissiveIntensity: 0.2, flatShading: true });
-        const edgeFront = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, 0.08), edgeMat);
-        edgeFront.position.z = PLAT_DEPTH / 2;
-        g.add(edgeFront);
-        const edgeBack = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, 0.08), edgeMat.clone());
-        edgeBack.position.z = -PLAT_DEPTH / 2;
-        g.add(edgeBack);
-
         g.position.set(p.x, p.y, 0);
         levelGroup.add(g);
-        lvlPlatAABBs.push({ cx: p.x, cy: p.y, cz: 0, hw: p.w / 2, hh: p.h / 2, hd: PLAT_DEPTH / 2, isStatic: true });
+        lvlPlatAABBs.push({ cx: p.x, cy: p.y, hw: p.w / 2, hh: p.h / 2, isStatic: true });
     }
 
     // Moving Platforms
@@ -310,83 +233,59 @@ function buildLevel(n) {
         g.position.set(mp.x, mp.y, 0);
         levelGroup.add(g);
         lvlMovingPlats.push({
-            x: mp.x, baseY: mp.y, y: mp.y, z: 0, w: mp.w, h: mp.h,
+            x: mp.x, baseY: mp.y, y: mp.y, w: mp.w, h: mp.h,
             mesh: g, axis: mp.axis, amp: mp.amp, spd: mp.spd, lastY: mp.y,
         });
     }
 
-    // Crystals — position at z from level data
+    // Crystals
     const crystalMat = new THREE.MeshStandardMaterial({ color: 0xFFB800, emissive: 0xFF8C00, emissiveIntensity: 0.6, flatShading: true, metalness: 0.4, roughness: 0.3 });
     for (const c of levelData.crystals) {
-        const cz = c.z || 0;
         const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0), crystalMat.clone());
-        mesh.position.set(c.x, c.y, cz);
+        mesh.position.set(c.x, c.y, 0);
         mesh.castShadow = true;
         levelGroup.add(mesh);
         const light = new THREE.PointLight(0xFFB800, 0.5, 5);
-        light.position.set(c.x, c.y, cz);
+        light.position.set(c.x, c.y, 0);
         levelGroup.add(light);
-        lvlCrystals.push({ x: c.x, y: c.y, z: cz, collected: false, mesh, light });
+        lvlCrystals.push({ x: c.x, y: c.y, collected: false, mesh, light });
     }
 
-    // Spikes / Hazards — position at z from level data
+    // Spikes / Hazards
     const hazardMat = new THREE.MeshStandardMaterial({ color: 0xFF4757, emissive: 0xCC2233, emissiveIntensity: 0.5, flatShading: true, roughness: 0.5 });
     for (const s of levelData.spikes) {
-        const sz = s.z || 0;
         const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), hazardMat.clone());
-        mesh.position.set(s.x, s.y, sz);
+        mesh.position.set(s.x, s.y, 0);
         mesh.castShadow = true;
         levelGroup.add(mesh);
-        lvlSpikes.push({ x: s.x, y: s.y, z: sz, mesh });
+        lvlSpikes.push({ x: s.x, y: s.y, mesh });
     }
 
-    // Walls — 3D box obstacles
-    const wallMat = new THREE.MeshStandardMaterial({
-        color: WALL_COLOR, flatShading: true, roughness: 0.9, metalness: 0.05,
-    });
-    const wallAccentMat = new THREE.MeshStandardMaterial({
-        color: 0xFF6B6B, emissive: 0xFF4444, emissiveIntensity: 0.3, flatShading: true,
-    });
-    const wallsData = levelData.walls || [];
-    for (const w of wallsData) {
-        const g = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, w.d), wallMat.clone());
-        body.castShadow = true; body.receiveShadow = true;
-        g.add(body);
-        // Warning stripe on top
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.05, 0.06, w.d + 0.05), wallAccentMat.clone());
-        stripe.position.y = w.h / 2 + 0.03;
-        g.add(stripe);
-        g.position.set(w.x, w.y, w.z);
-        levelGroup.add(g);
-        lvlWalls.push({ cx: w.x, cy: w.y, cz: w.z, hw: w.w / 2, hh: w.h / 2, hd: w.d / 2 });
-    }
-
-    // Lasers — now span full Z depth as a plane instead of thin line
+    // Lasers
     for (const l of levelData.lasers) {
         const h = l.y2 - l.y1;
         const mesh = new THREE.Mesh(
-            new THREE.BoxGeometry(0.15, h, PLAT_DEPTH * 0.8),
-            new THREE.MeshBasicMaterial({ color: 0xFF0000, transparent: true, opacity: 0.6 })
+            new THREE.BoxGeometry(0.18, h, 0.18),
+            new THREE.MeshBasicMaterial({ color: 0xFF0000, transparent: true, opacity: 0.85 })
         );
         mesh.position.set(l.x, l.y1 + h / 2, 0);
         levelGroup.add(mesh);
-        const light = new THREE.PointLight(0xFF0000, 0.6, 8);
-        light.position.set(l.x, l.y1 + h / 2, 0);
+        const light = new THREE.PointLight(0xFF0000, 0.6, 6);
+        light.position.set(l.x, l.y1 + h / 2, 2);
         levelGroup.add(light);
         lvlLasers.push({ x: l.x, y1: l.y1, y2: l.y2, on: l.on, off: l.off, phase: l.phase || 0, mesh, light, isOn: true });
     }
 
-    // Portal — position at z from level data
-    const pz = levelData.portal.z || 0;
+    // Portal
     const portalMat = new THREE.MeshStandardMaterial({ color: 0x666666, emissive: 0x333333, emissiveIntensity: 0.3, flatShading: true, transparent: true, opacity: 0.7 });
     const portalMesh = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.18, 8, 20), portalMat);
-    portalMesh.position.set(levelData.portal.x, levelData.portal.y, pz);
+    portalMesh.position.set(levelData.portal.x, levelData.portal.y, 0);
+    portalMesh.rotation.y = Math.PI / 6;
     levelGroup.add(portalMesh);
     const portalLight = new THREE.PointLight(0x7C3AED, 0.3, 8);
-    portalLight.position.set(levelData.portal.x, levelData.portal.y, pz);
+    portalLight.position.set(levelData.portal.x, levelData.portal.y, 2);
     levelGroup.add(portalLight);
-    lvlPortal = { x: levelData.portal.x, y: levelData.portal.y, z: pz, mesh: portalMesh, light: portalLight, active: false };
+    lvlPortal = { x: levelData.portal.x, y: levelData.portal.y, mesh: portalMesh, light: portalLight, active: false };
 
     // Vibe Jam Exit Portals (Forward to other games)
     const vjPositions = [
@@ -428,8 +327,7 @@ function buildLevel(n) {
     // Reset player
     player.x = levelData.spawn.x;
     player.y = levelData.spawn.y;
-    player.z = levelData.spawn.z || 0;
-    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.vx = 0; player.vy = 0;
     player.gravDir = -1;
     player.grounded = false;
     player.flipCooldown = 0;
@@ -461,8 +359,6 @@ function beginLevel(n) {
     showScreen(State.INTRO);
     introTimer = 1.5;
     tutorialShown = false;
-    // Reset camera to default orbit
-    camTheta = 0; camPhi = 0.45; camDist = 20;
     createBackgroundDecorations();
 }
 
@@ -484,7 +380,7 @@ function playerHit() {
     startShake(0.4, 0.3);
     els.flash.classList.add('show');
     setTimeout(() => els.flash.classList.remove('show'), 180);
-    particles.burst(player.x, player.y, player.z, 0xFF4757, 25, 6, 0.6);
+    particles.burst(player.x, player.y, 0, 0xFF4757, 25, 6, 0.6);
 
     if (player.lives <= 0) {
         showScreen(State.GAMEOVER);
@@ -493,20 +389,17 @@ function playerHit() {
     // Respawn
     player.x = levelData.spawn.x;
     player.y = levelData.spawn.y;
-    player.z = levelData.spawn.z || 0;
-    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.vx = 0; player.vy = 0;
     player.gravDir = -1;
     player.flipTarget = 0;
     player.grounded = false;
     player.invulnTime = 1.5;
-    // Reset camera orbit on death
-    camTheta = 0; camPhi = 0.45; camDist = 20;
 }
 
 function levelComplete() {
     audio.complete();
-    particles.burst(player.x, player.y, player.z, 0x7C3AED, 40, 8, 1.0);
-    particles.burst(player.x, player.y, player.z, 0xFFB800, 30, 6, 0.8);
+    particles.burst(player.x, player.y, 0, 0x7C3AED, 40, 8, 1.0);
+    particles.burst(player.x, player.y, 0, 0xFFB800, 30, 6, 0.8);
 
     const timeElapsed = performance.now() / 1000 - levelStartTime;
     const livesBonus = player.lives * 100;
@@ -543,15 +436,8 @@ function gameUpdate(dt) {
             showScreen(State.PLAYING);
             if (levelData.tutorial && !tutorialShown) showTutorial(levelData.tutorial);
         }
-        // Smooth camera to spawn during intro — uses orbit parameters
-        const introGravSign = player.gravDir < 0 ? 1 : -1;
-        const iRelX = -camDist * Math.cos(camPhi) * Math.cos(camTheta);
-        const iRelZ = -camDist * Math.cos(camPhi) * Math.sin(camTheta);
-        const iRelY = camDist * Math.sin(camPhi) * introGravSign;
-        camera.position.x += (player.x + iRelX - camera.position.x) * 0.05;
-        camera.position.y += (player.y + iRelY - camera.position.y) * 0.05;
-        camera.position.z += (player.z + iRelZ - camera.position.z) * 0.05;
-        camera.lookAt(player.x, player.y, player.z);
+        camera.position.x += (player.x - camera.position.x) * 0.05;
+        camera.position.y += (player.y + 5 - camera.position.y) * 0.05;
         return;
     }
 
@@ -560,7 +446,7 @@ function gameUpdate(dt) {
     // Tutorial auto-dismiss
     if (tutorialShown) {
         tutorialTimer += dt;
-        const hasMoved = Math.abs(player.vx) > 1 || Math.abs(player.vz) > 1;
+        const hasMoved = Math.abs(player.vx) > 1;
         if (tutorialTimer > 4 || (tutorialTimer > 1.5 && hasMoved)) {
             els.tutorial.classList.remove('show');
         }
@@ -577,47 +463,19 @@ function gameUpdate(dt) {
     // Flip cooldown
     if (player.flipCooldown > 0) player.flipCooldown -= dt;
 
-    // ---- 3D Input (camera-relative) ----
-    const moveForward = keys['ArrowUp'] || keys['KeyW'];
-    const moveBack = keys['ArrowDown'] || keys['KeyS'];
-    const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
-    const moveRight = keys['ArrowRight'] || keys['KeyD'];
-    const doFlip = keys['Space'];
+    // Input
+    const moveL = keys['ArrowLeft'] || keys['KeyA'];
+    const moveR = keys['ArrowRight'] || keys['KeyD'];
+    const doFlip = keys['Space'] || keys['ArrowUp'] || keys['KeyW'];
 
-    // Compute camera-relative forward and right vectors on the XZ plane
-    const fwdX = Math.cos(camTheta);    // direction camera is looking in X
-    const fwdZ = Math.sin(camTheta);    // direction camera is looking in Z
-    const rightX = -fwdZ;               // perpendicular right
-    const rightZ = fwdX;
-
-    // Build input direction from keys
-    let inputX = 0, inputZ = 0;
-    if (moveForward)  { inputX += fwdX; inputZ += fwdZ; }
-    if (moveBack)     { inputX -= fwdX; inputZ -= fwdZ; }
-    if (moveLeft)     { inputX -= rightX; inputZ -= rightZ; }
-    if (moveRight)    { inputX += rightX; inputZ += rightZ; }
-
-    const inputLen = Math.sqrt(inputX * inputX + inputZ * inputZ);
-    if (inputLen > 0.001) {
-        // Normalize then accelerate
-        const nx = inputX / inputLen, nz = inputZ / inputLen;
-        player.vx += nx * ACCEL * dt;
-        player.vz += nz * ACCEL * dt;
-        // Clamp horizontal speed
-        const hSpeed = Math.sqrt(player.vx * player.vx + player.vz * player.vz);
-        if (hSpeed > MOVE_SPEED) {
-            player.vx *= MOVE_SPEED / hSpeed;
-            player.vz *= MOVE_SPEED / hSpeed;
-        }
-    } else {
-        // Decelerate both axes
+    if (moveL) player.vx = Math.max(player.vx - ACCEL * dt, -MOVE_SPEED);
+    else if (moveR) player.vx = Math.min(player.vx + ACCEL * dt, MOVE_SPEED);
+    else {
         if (player.vx > 0) player.vx = Math.max(0, player.vx - DECEL * dt);
         else player.vx = Math.min(0, player.vx + DECEL * dt);
-        if (player.vz > 0) player.vz = Math.max(0, player.vz - DECEL * dt);
-        else player.vz = Math.min(0, player.vz + DECEL * dt);
     }
 
-    // Gravity flip — Space only
+    // Gravity flip
     if (doFlip && player.grounded && player.flipCooldown <= 0) {
         player.gravDir *= -1;
         player.flipTarget = player.gravDir < 0 ? 0 : Math.PI;
@@ -626,8 +484,8 @@ function gameUpdate(dt) {
         player.flipCooldown = FLIP_COOLDOWN;
         player.groundedOnMoving = null;
         audio.flip();
-        particles.burst(player.x, player.y, player.z, 0x00E5C8, 12, 4, 0.4);
-        keys['Space'] = false;
+        particles.burst(player.x, player.y, 0, 0x00E5C8, 12, 4, 0.4);
+        keys['Space'] = false; keys['ArrowUp'] = false; keys['KeyW'] = false;
     }
 
     // Gravity
@@ -644,7 +502,6 @@ function gameUpdate(dt) {
     // Position update
     player.x += player.vx * dt;
     player.y += player.vy * dt + movingDeltaY;
-    player.z += player.vz * dt;
 
     // Update moving platforms
     for (let i = 0; i < lvlMovingPlats.length; i++) {
@@ -654,24 +511,18 @@ function gameUpdate(dt) {
         mp.mesh.position.y = mp.y;
     }
 
-    // ---- 3D Collision Detection ----
+    // ---- Collision Detection ----
     player.grounded = false;
     player.groundedOnMoving = null;
 
     // Static platforms
     for (const aabb of lvlPlatAABBs) {
-        const col = resolveSphereAABB(player.x, player.y, player.z, P_RADIUS,
-            aabb.cx, aabb.cy, aabb.cz, aabb.hw, aabb.hh, aabb.hd);
+        const col = resolveCircleAABB(player.x, player.y, P_RADIUS, aabb.cx, aabb.cy, aabb.hw, aabb.hh);
         if (col) {
             player.x += col.nx * col.pen;
             player.y += col.ny * col.pen;
-            player.z += col.nz * col.pen;
-            const dot = player.vx * col.nx + player.vy * col.ny + player.vz * col.nz;
-            if (dot < 0) {
-                player.vx -= dot * col.nx;
-                player.vy -= dot * col.ny;
-                player.vz -= dot * col.nz;
-            }
+            const dot = player.vx * col.nx + player.vy * col.ny;
+            if (dot < 0) { player.vx -= dot * col.nx; player.vy -= dot * col.ny; }
             if (col.ny > 0.5 && player.gravDir < 0) player.grounded = true;
             if (col.ny < -0.5 && player.gravDir > 0) player.grounded = true;
         }
@@ -680,67 +531,43 @@ function gameUpdate(dt) {
     // Moving platforms
     for (let i = 0; i < lvlMovingPlats.length; i++) {
         const mp = lvlMovingPlats[i];
-        const col = resolveSphereAABB(player.x, player.y, player.z, P_RADIUS,
-            mp.x, mp.y, 0, mp.w / 2, mp.h / 2, PLAT_DEPTH / 2);
+        const col = resolveCircleAABB(player.x, player.y, P_RADIUS, mp.x, mp.y, mp.w / 2, mp.h / 2);
         if (col) {
             player.x += col.nx * col.pen;
             player.y += col.ny * col.pen;
-            player.z += col.nz * col.pen;
-            const dot = player.vx * col.nx + player.vy * col.ny + player.vz * col.nz;
-            if (dot < 0) {
-                player.vx -= dot * col.nx;
-                player.vy -= dot * col.ny;
-                player.vz -= dot * col.nz;
-            }
+            const dot = player.vx * col.nx + player.vy * col.ny;
+            if (dot < 0) { player.vx -= dot * col.nx; player.vy -= dot * col.ny; }
             if (col.ny > 0.5 && player.gravDir < 0) { player.grounded = true; player.groundedOnMoving = i; }
             if (col.ny < -0.5 && player.gravDir > 0) { player.grounded = true; player.groundedOnMoving = i; }
         }
     }
 
-    // Wall obstacles
-    for (const w of lvlWalls) {
-        const col = resolveSphereAABB(player.x, player.y, player.z, P_RADIUS,
-            w.cx, w.cy, w.cz, w.hw, w.hh, w.hd);
-        if (col) {
-            player.x += col.nx * col.pen;
-            player.y += col.ny * col.pen;
-            player.z += col.nz * col.pen;
-            const dot = player.vx * col.nx + player.vy * col.ny + player.vz * col.nz;
-            if (dot < 0) {
-                player.vx -= dot * col.nx;
-                player.vy -= dot * col.ny;
-                player.vz -= dot * col.nz;
-            }
-            // Walls don't ground the player
-        }
-    }
-
-    // Crystal collection — 3D distance
+    // Crystal collection
     for (const c of lvlCrystals) {
         if (c.collected) continue;
-        const dx = player.x - c.x, dy = player.y - c.y, dz = player.z - c.z;
-        if (dx * dx + dy * dy + dz * dz < CRYSTAL_R * CRYSTAL_R) {
+        const dx = player.x - c.x, dy = player.y - c.y;
+        if (dx * dx + dy * dy < CRYSTAL_R * CRYSTAL_R) {
             c.collected = true;
             collectedCount++;
             score += 100;
             c.mesh.visible = false;
             c.light.intensity = 0;
             audio.collect();
-            particles.burst(c.x, c.y, c.z, 0xFFB800, 20, 5, 0.6);
-            floatText('+100', c.x, c.y + 0.5, c.z, '#FFB800');
+            particles.burst(c.x, c.y, 0, 0xFFB800, 20, 5, 0.6);
+            floatText('+100', c.x, c.y + 0.5, '#FFB800');
         }
     }
 
-    // Hazard collision — 3D distance
+    // Hazard collision
     for (const s of lvlSpikes) {
-        const dx = player.x - s.x, dy = player.y - s.y, dz = player.z - s.z;
-        if (dx * dx + dy * dy + dz * dz < HAZARD_R * HAZARD_R) {
+        const dx = player.x - s.x, dy = player.y - s.y;
+        if (dx * dx + dy * dy < HAZARD_R * HAZARD_R) {
             playerHit();
             break;
         }
     }
 
-    // Laser collision — lasers now span full Z depth
+    // Laser collision
     for (const l of lvlLasers) {
         if (!l.isOn) continue;
         if (Math.abs(player.x - l.x) < P_RADIUS + 0.12 &&
@@ -750,20 +577,17 @@ function gameUpdate(dt) {
         }
     }
 
-    // Death boundaries — Y and Z
+    // Death boundaries
     if (player.y < DEATH_Y_MIN || player.y > DEATH_Y_MAX) {
         playerHit();
     }
-    if (Math.abs(player.z) > DEATH_Z_MAX) {
-        playerHit();
-    }
 
-    // Portal check — 3D distance
+    // Portal check
     const allCollected = lvlCrystals.every(c => c.collected);
     lvlPortal.active = allCollected;
     if (allCollected) {
-        const dx = player.x - lvlPortal.x, dy = player.y - lvlPortal.y, dz = player.z - lvlPortal.z;
-        if (dx * dx + dy * dy + dz * dz < PORTAL_R * PORTAL_R) {
+        const dx = player.x - lvlPortal.x, dy = player.y - lvlPortal.y;
+        if (dx * dx + dy * dy < PORTAL_R * PORTAL_R) {
             levelComplete();
         }
     }
@@ -787,59 +611,41 @@ function gameUpdate(dt) {
 
     // ---- Visual Updates ----
 
-    // Player mesh — 3D position
-    playerGroup.position.set(player.x, player.y, player.z);
+    // Player mesh
+    playerGroup.position.set(player.x, player.y, 0);
+    let diff = player.flipTarget - playerGroup.rotation.z;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    playerGroup.rotation.z += diff * 0.18;
 
-    // Flip rotation (around X axis for the behind-camera view)
-    let flipDiff = player.flipTarget - playerGroup.rotation.x;
-    while (flipDiff > Math.PI) flipDiff -= Math.PI * 2;
-    while (flipDiff < -Math.PI) flipDiff += Math.PI * 2;
-    playerGroup.rotation.x += flipDiff * 0.18;
+    // Eye direction
+    const eyeShift = player.vx > 1 ? 0.04 : player.vx < -1 ? -0.04 : 0;
+    pupilL.position.x = -0.16 + eyeShift;
+    pupilR.position.x = 0.16 + eyeShift;
 
-    // Eye direction — shift pupils toward movement direction
-    const eyeShiftX = player.vx > 1 ? 0.04 : player.vx < -1 ? -0.04 : 0;
-    const eyeShiftZ = player.vz > 1 ? 0.04 : player.vz < -1 ? -0.04 : 0;
-    pupilL.position.x = 0.5 + eyeShiftX;
-    pupilR.position.x = 0.5 + eyeShiftX;
-    pupilL.position.z = -0.16 + eyeShiftZ;
-    pupilR.position.z = 0.16 + eyeShiftZ;
-
-    // Player trail — 3D
-    if (Math.abs(player.vx) > 2 || Math.abs(player.vy) > 3 || Math.abs(player.vz) > 2) {
-        particles.trail(player.x, player.y, player.z, 0x00E5C8);
+    // Player trail
+    if (Math.abs(player.vx) > 2 || Math.abs(player.vy) > 3) {
+        particles.trail(player.x, player.y, 0, 0x00E5C8);
     }
 
     // Squash/stretch
     const absVY = Math.abs(player.vy);
     const stretchY = 1 + Math.min(absVY * 0.015, 0.3);
-    const squashXZ = 1 / Math.sqrt(stretchY);
-    playerBody.scale.set(squashXZ, stretchY, squashXZ);
+    const squashX = 1 / Math.sqrt(stretchY);
+    playerBody.scale.set(squashX, stretchY, squashX);
 
-    // ---- Camera Follow (360° orbit, gravity-aware) ----
-    // Spherical coordinates around player, Y flips with gravity
-    const gravSign = player.gravDir < 0 ? 1 : -1; // +1 = cam above, -1 = cam below
-    const relX = -camDist * Math.cos(camPhi) * Math.cos(camTheta);
-    const relZ = -camDist * Math.cos(camPhi) * Math.sin(camTheta);
-    const relY = camDist * Math.sin(camPhi) * gravSign;
-    const camTargetX = player.x + relX;
-    const camTargetY = player.y + relY;
-    const camTargetZ = player.z + relZ;
-    const camSmooth = 1 - Math.exp(-dt * 6);
-    camera.position.x += (camTargetX - camera.position.x) * camSmooth;
-    camera.position.y += (camTargetY - camera.position.y) * camSmooth;
-    camera.position.z += (camTargetZ - camera.position.z) * camSmooth;
-    camera.lookAt(player.x, player.y, player.z);
-
-    // Move directional light with player
-    dirLight.position.set(player.x + 20, 35, player.z + 15);
-    dirLight.target.position.set(player.x, player.y, player.z);
-    dirLight.target.updateMatrixWorld();
+    // Camera follow
+    const camTargetX = player.x;
+    const camTargetY = player.y + 4;
+    camera.position.x += (camTargetX - camera.position.x) * (1 - Math.exp(-dt * 5));
+    camera.position.y += (camTargetY - camera.position.y) * (1 - Math.exp(-dt * 4));
+    camera.position.z = 28;
+    camera.lookAt(camera.position.x, camera.position.y - 2, 0);
 
     // Screen shake
     if (shakeDur > 0) {
         camera.position.x += (Math.random() - 0.5) * shakeIntensity * 2;
         camera.position.y += (Math.random() - 0.5) * shakeIntensity * 2;
-        camera.position.z += (Math.random() - 0.5) * shakeIntensity * 1;
         shakeDur -= dt;
         shakeIntensity *= 0.88;
     }
@@ -870,12 +676,7 @@ function gameUpdate(dt) {
             pm.opacity = 0.95;
             lvlPortal.light.intensity = 1.5 + Math.sin(gameTime * 3) * 0.5;
             lvlPortal.light.color.set(0x7C3AED);
-            if (Math.random() < 0.4) particles.trail(
-                lvlPortal.x + (Math.random()-0.5)*2,
-                lvlPortal.y + (Math.random()-0.5)*2,
-                lvlPortal.z + (Math.random()-0.5)*2,
-                0x7C3AED
-            );
+            if (Math.random() < 0.4) particles.trail(lvlPortal.x + (Math.random()-0.5)*2, lvlPortal.y + (Math.random()-0.5)*2, 0, 0x7C3AED);
         } else {
             pm.color.set(0x666666);
             pm.emissive.set(0x333333);
@@ -910,7 +711,7 @@ function gameUpdate(dt) {
 
         if (l.isOn) {
             l.mesh.visible = !flickering || Math.sin(gameTime * 35) > 0;
-            l.mesh.material.opacity = flickering ? 0.3 : 0.6;
+            l.mesh.material.opacity = flickering ? 0.45 : 0.85;
             l.light.intensity = flickering ? 0.3 : 0.6;
         } else {
             l.mesh.visible = flickering && Math.sin(gameTime * 35) > 0;
@@ -951,9 +752,6 @@ function animate(timestamp) {
 // ====================================================================
 // INIT
 // ====================================================================
-// Add dirLight.target to scene so it can be updated dynamically
-scene.add(dirLight.target);
-
 const savedHigh = localStorage.getItem('gr_highLevel');
 const savedScore = localStorage.getItem('gr_highScore');
 if (savedHigh || savedScore) {

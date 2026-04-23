@@ -2,6 +2,25 @@
 // GAME — state, level builder, physics, collision, input, game loop
 // ====================================================================
 
+// ---- Vibe Jam Portal State ----
+const urlParams = new URLSearchParams(window.location.search);
+const isFromPortal = urlParams.get('portal') === 'true';
+const prevRef = urlParams.get('ref');
+const playerInfo = {
+    username: urlParams.get('username') || 'Player',
+    color: urlParams.get('color') || '#00E5C8',
+    speed: parseFloat(urlParams.get('speed')) || 0,
+    avatar: urlParams.get('avatar_url') || '',
+    team: urlParams.get('team') || '',
+    hp: parseInt(urlParams.get('hp')) || 100,
+};
+
+// Apply player color
+if (playerInfo.color) {
+    playerBodyMat.color.set(playerInfo.color);
+    playerGlow.color.set(playerInfo.color);
+}
+
 // ---- Physics Constants ----
 const PLAT_DEPTH = 6;
 const P_RADIUS = 0.45;
@@ -38,6 +57,9 @@ let levelData = null;
 let lvlCrystals = [];
 let lvlSpikes = [];
 let lvlPortal = null;
+let lvlVibeJamPortals = [];
+let lvlStartPortal = null;
+let startPortalCooldown = 0;
 let lvlMovingPlats = [];
 let lvlLasers = [];
 let lvlPlatAABBs = [];
@@ -171,6 +193,8 @@ function disposeLevel() {
     levelGroup = new THREE.Group();
     scene.add(levelGroup);
     lvlCrystals = []; lvlSpikes = []; lvlPortal = null;
+    lvlVibeJamPortals = []; lvlStartPortal = null;
+    document.querySelectorAll('.portal-label').forEach(el => el.remove());
     lvlMovingPlats = []; lvlLasers = []; lvlPlatAABBs = [];
 }
 
@@ -262,6 +286,43 @@ function buildLevel(n) {
     portalLight.position.set(levelData.portal.x, levelData.portal.y, 2);
     levelGroup.add(portalLight);
     lvlPortal = { x: levelData.portal.x, y: levelData.portal.y, mesh: portalMesh, light: portalLight, active: false };
+
+    // Vibe Jam Exit Portals (Forward to other games)
+    const vjPositions = [
+        { x: levelData.spawn.x - 2.8, y: levelData.spawn.y, label: "Vibe Jam Portal" } 
+    ];
+
+    for (const pos of vjPositions) {
+        const vjMat = new THREE.MeshStandardMaterial({ 
+            color: 0xFFD700, emissive: 0xFFD700, emissiveIntensity: 0.8, 
+            flatShading: true, transparent: true, opacity: 0.8 
+        });
+        const vjMesh = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.22, 12, 32), vjMat);
+        vjMesh.position.set(pos.x, pos.y, 0);
+        levelGroup.add(vjMesh);
+        const vjLight = new THREE.PointLight(0xFFD700, 1.2, 12);
+        vjLight.position.set(pos.x, pos.y, 2);
+        levelGroup.add(vjLight);
+        lvlVibeJamPortals.push({ x: pos.x, y: pos.y, mesh: vjMesh, light: vjLight, label: createPortalLabel(pos.label, pos.x, pos.y, true) });
+    }
+
+    // Start Portal (Return to previous game) - If from portal
+    if (isFromPortal) {
+        const startX = levelData.spawn.x - 1.2; 
+        const startY = levelData.spawn.y;
+        const sPortalMat = new THREE.MeshStandardMaterial({ 
+            color: 0x00E5C8, emissive: 0x00E5C8, emissiveIntensity: 0.8, 
+            flatShading: true, transparent: true, opacity: 0.7 
+        });
+        const sPortalMesh = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.22, 12, 32), sPortalMat);
+        sPortalMesh.position.set(startX, startY, 0);
+        levelGroup.add(sPortalMesh);
+        const sPortalLight = new THREE.PointLight(0x00E5C8, 1.0, 12);
+        sPortalLight.position.set(startX, startY, 2);
+        levelGroup.add(sPortalLight);
+        lvlStartPortal = { x: startX, y: startY, mesh: sPortalMesh, light: sPortalLight, label: createPortalLabel("Return Portal", startX, startY, false) };
+        startPortalCooldown = 2.0; 
+    }
 
     // Reset player
     player.x = levelData.spawn.x;
@@ -531,6 +592,23 @@ function gameUpdate(dt) {
         }
     }
 
+    // Vibe Jam Exit Portals collision
+    for (const vp of lvlVibeJamPortals) {
+        const dx = player.x - vp.x, dy = player.y - vp.y;
+        if (dx * dx + dy * dy < PORTAL_R * PORTAL_R * 1.5) {
+            redirectToVibeJam();
+        }
+    }
+
+    // Start Portal collision
+    if (lvlStartPortal && startPortalCooldown <= 0) {
+        const dx = player.x - lvlStartPortal.x, dy = player.y - lvlStartPortal.y;
+        if (dx * dx + dy * dy < PORTAL_R * PORTAL_R * 1.5) {
+            if (prevRef) window.location.href = prevRef;
+        }
+    }
+    if (startPortalCooldown > 0) startPortalCooldown -= dt;
+
     // ---- Visual Updates ----
 
     // Player mesh
@@ -608,6 +686,22 @@ function gameUpdate(dt) {
         }
     }
 
+    // Animate Vibe Jam Portals
+    for (const vp of lvlVibeJamPortals) {
+        vp.mesh.rotation.y += 3.5 * dt;
+        vp.mesh.rotation.z += 1.2 * dt;
+        vp.light.intensity = 1.2 + Math.sin(gameTime * 5) * 0.4;
+        updatePortalLabel(vp.label, vp.x, vp.y);
+    }
+
+    // Animate Start Portal
+    if (lvlStartPortal) {
+        lvlStartPortal.mesh.rotation.y -= 3.0 * dt;
+        lvlStartPortal.mesh.rotation.x += 0.8 * dt;
+        lvlStartPortal.light.intensity = 1.0 + Math.sin(gameTime * 4) * 0.3;
+        updatePortalLabel(lvlStartPortal.label, lvlStartPortal.x, lvlStartPortal.y);
+    }
+
     // Laser toggle
     for (const l of lvlLasers) {
         const cycle = l.on + l.off;
@@ -664,7 +758,51 @@ if (savedHigh || savedScore) {
     els.highInfo.textContent = `Best: Level ${savedHigh || 1} · Score ${savedScore || 0}`;
 }
 
-showScreen(State.TITLE);
+// ---- Portal Helpers ----
+function createPortalLabel(text, x, y, isVibe) {
+    const el = document.createElement('div');
+    el.className = 'portal-label' + (isVibe ? ' vibe-jam' : '');
+    el.textContent = text;
+    document.body.appendChild(el);
+    return el;
+}
+
+function updatePortalLabel(el, worldX, worldY) {
+    const v = new THREE.Vector3(worldX, worldY + 2, 0).project(camera);
+    const x = (v.x * 0.5 + 0.5) * innerWidth;
+    const y = (-v.y * 0.5 + 0.5) * innerHeight;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    // Hide if behind camera or too far off screen
+    const off = 100;
+    if (v.z > 1 || x < -off || x > innerWidth + off || y < -off || y > innerHeight + off) {
+        el.style.display = 'none';
+    } else {
+        el.style.display = 'block';
+    }
+}
+
+function redirectToVibeJam() {
+    const ref = window.location.origin + window.location.pathname;
+    const params = new URLSearchParams({
+        username: playerInfo.username,
+        color: playerInfo.color,
+        speed: (MOVE_SPEED).toFixed(2),
+        ref: ref,
+        portal: 'true'
+    });
+    // Add optional extras
+    if (player.lives) params.append('hp', (player.lives / 3 * 100).toFixed(0));
+    
+    window.location.href = `https://vibejam.cc/portal/2026?${params.toString()}`;
+}
+
+if (isFromPortal) {
+    startGame();
+} else {
+    showScreen(State.TITLE);
+}
+
 setSkyGradient('#ADE8F4', '#E8DCC8');
 buildLevel(0);
 

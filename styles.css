@@ -202,3 +202,36 @@ canvas { display: block; position: fixed; inset: 0; z-index: 0; }
     opacity: 0; transition: opacity 0.12s;
 }
 #damage-flash.show { opacity: 1; }
+
+/* ---- PORTAL LABELS ---- */
+.portal-label {
+    position: fixed;
+    z-index: 110;
+    pointer-events: none;
+    font-family: 'Bungee Shade', cursive;
+    font-size: 1rem;
+    color: var(--teal);
+    text-shadow: 2px 2px 0px var(--ink);
+    text-transform: uppercase;
+    text-align: center;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+    padding: 4px 12px;
+    background: rgba(26, 26, 46, 0.4);
+    border-radius: 4px;
+    animation: labelFloat 2s ease-in-out infinite;
+}
+
+@keyframes labelFloat {
+    0%, 100% { transform: translate(-50%, -60%); }
+    50% { transform: translate(-50%, -80%); }
+}
+
+.portal-label.vibe-jam {
+    color: #FFD700;
+    font-size: 1.2rem;
+    background: rgba(124, 58, 237, 0.3);
+    border: 1px solid rgba(255, 215, 0, 0.5);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}

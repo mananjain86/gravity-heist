@@ -74,6 +74,9 @@ let gameState = State.TITLE;
 let introTimer = 0;
 let gameTime = 0;
 
+// ---- Touch Detection (early, used by showScreen) ----
+const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
 // ---- DOM Elements ----
 const els = {
     title: document.getElementById('title-screen'),
@@ -102,6 +105,11 @@ let tutorialTimer = 0;
 
 function showTutorial(text) {
     if (!text) return;
+    // Adapt tutorial text for mobile
+    if (isTouchDevice) {
+        text = text.replace(/← → or A D to move · SPACE to flip gravity/, '← → buttons to move · TAP ▲ to flip gravity');
+        text = text.replace(/SPACE/g, 'FLIP button');
+    }
     els.tutorial.textContent = text;
     els.tutorial.classList.add('show');
     tutorialShown = true;
@@ -118,6 +126,11 @@ function showScreen(state) {
     els.hud.classList.toggle('active', state === State.PLAYING);
     els.gravInd.classList.toggle('active', state === State.PLAYING);
     if (state !== State.PLAYING) els.tutorial.classList.remove('show');
+    // Toggle mobile touch controls
+    if (isTouchDevice) {
+        const tc = document.getElementById('touch-controls');
+        if (tc) tc.classList.toggle('active', state === State.PLAYING);
+    }
 }
 
 function updateHUD() {
@@ -158,6 +171,115 @@ window.addEventListener('keydown', e => {
     if (gameState === State.TITLE && (e.code === 'Space' || e.code === 'Enter')) startGame();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// ---- Mobile Touch Detection & Controls ----
+// isTouchDevice is declared above (before showScreen uses it)
+const touchControls = document.getElementById('touch-controls');
+const dpadLeft = document.getElementById('dpad-left');
+const dpadRight = document.getElementById('dpad-right');
+const btnFlip = document.getElementById('btn-flip');
+
+// Touch state
+const touchState = { left: false, right: false, flip: false };
+
+// Prevent all default touch behaviors on the game canvas + handle d-pad slide-off
+document.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    // Handle touch leaving d-pad buttons (finger slides off)
+    if (isTouchDevice) {
+        for (const touch of e.changedTouches) {
+            const el = document.elementFromPoint(touch.clientX, touch.clientY);
+            if (touchState.left && !dpadLeft.contains(el)) {
+                touchState.left = false;
+                keys['ArrowLeft'] = false;
+                dpadLeft.classList.remove('pressed');
+            }
+            if (touchState.right && !dpadRight.contains(el)) {
+                touchState.right = false;
+                keys['ArrowRight'] = false;
+                dpadRight.classList.remove('pressed');
+            }
+        }
+    }
+}, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gesturechange', e => e.preventDefault());
+
+// Haptic feedback helper (vibrate briefly on mobile)
+function haptic(ms) {
+    if (navigator.vibrate) navigator.vibrate(ms || 15);
+}
+
+// D-Pad button setup
+function setupDpadButton(btn, stateKey, keyCode) {
+    const start = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        touchState[stateKey] = true;
+        keys[keyCode] = true;
+        btn.classList.add('pressed');
+        haptic(10);
+    };
+    const end = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        touchState[stateKey] = false;
+        keys[keyCode] = false;
+        btn.classList.remove('pressed');
+    };
+    btn.addEventListener('touchstart', start, { passive: false });
+    btn.addEventListener('touchend', end, { passive: false });
+    btn.addEventListener('touchcancel', end, { passive: false });
+    // Mouse fallback for testing on desktop
+    btn.addEventListener('mousedown', start);
+    btn.addEventListener('mouseup', end);
+    btn.addEventListener('mouseleave', end);
+}
+
+setupDpadButton(dpadLeft, 'left', 'ArrowLeft');
+setupDpadButton(dpadRight, 'right', 'ArrowRight');
+
+// Flip Button
+btnFlip.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    touchState.flip = true;
+    keys['Space'] = true;
+    btnFlip.classList.add('pressed');
+    haptic(20);
+}, { passive: false });
+btnFlip.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    touchState.flip = false;
+    btnFlip.classList.remove('pressed');
+}, { passive: false });
+btnFlip.addEventListener('touchcancel', (e) => {
+    touchState.flip = false;
+    btnFlip.classList.remove('pressed');
+});
+// Mouse fallback for desktop testing
+btnFlip.addEventListener('mousedown', (e) => {
+    touchState.flip = true;
+    keys['Space'] = true;
+    btnFlip.classList.add('pressed');
+});
+btnFlip.addEventListener('mouseup', () => {
+    touchState.flip = false;
+    btnFlip.classList.remove('pressed');
+});
+btnFlip.addEventListener('mouseleave', () => {
+    touchState.flip = false;
+    btnFlip.classList.remove('pressed');
+});
+if (isTouchDevice) {
+    document.getElementById('title-screen').addEventListener('touchend', (e) => {
+        if (gameState === State.TITLE && e.target.id !== 'btn-play') {
+            // Don't start if tapping on a button
+            if (!e.target.closest('.neo-btn')) return;
+        }
+    });
+}
 
 // ---- Collision Detection ----
 function resolveCircleAABB(px, py, pr, cx, cy, hw, hh) {

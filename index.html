@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Gravity Rush</title>
     <meta name="description" content="Flip gravity, collect crystals, reach the portal. A 3D platformer with infinite levels.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,6 +64,28 @@
 
     <!-- Tutorial Hint -->
     <div id="tutorial-hint"></div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls">
+        <div id="touch-left" class="touch-zone">
+            <div id="dpad">
+                <button id="dpad-left" class="dpad-btn" aria-label="Move Left">
+                    <svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button id="dpad-right" class="dpad-btn" aria-label="Move Right">
+                    <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+        </div>
+        <div id="touch-right" class="touch-zone">
+            <button id="btn-flip" class="flip-btn" aria-label="Flip Gravity">
+                <svg viewBox="0 0 36 36">
+                    <polygon points="18,6 30,28 6,28" fill="currentColor" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                <span>FLIP</span>
+            </button>
+        </div>
+    </div>
 
     <!-- Damage Flash -->
     <div id="damage-flash"></div>

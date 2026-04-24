@@ -7,11 +7,12 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 500);
 camera.position.set(0, 10, 28);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: !('ontouchstart' in window) });
+const _isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+renderer.setPixelRatio(Math.min(devicePixelRatio, _isMobile ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = _isMobile ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.3;
 document.body.appendChild(renderer.domElement);
@@ -45,7 +46,7 @@ function setSkyGradient(topColor, botColor) {
 // ---- Particle System ----
 class Particles {
     constructor() {
-        this.max = 350;
+        this.max = _isMobile ? 150 : 350;
         this.active = [];
         this.pos = new Float32Array(this.max * 3);
         this.col = new Float32Array(this.max * 3);
@@ -119,7 +120,8 @@ function createBackgroundDecorations() {
         new THREE.TetrahedronGeometry(1.3, 0),
         new THREE.DodecahedronGeometry(1.0, 0),
     ];
-    for (let i = 0; i < 18; i++) {
+    const decorCount = _isMobile ? 8 : 18;
+    for (let i = 0; i < decorCount; i++) {
         const geo = geos[Math.floor(Math.random() * geos.length)];
         const mat = new THREE.MeshStandardMaterial({
             color: new THREE.Color().setHSL(Math.random(), 0.25, 0.72),
